@@ -220,6 +220,7 @@ const chest=(col,l,k)=>{
 /* ---------- дані: серії, ланцюжки, предмети ---------- */
 const SER=['Краса','Мода','Дарунки','Кав’ярня','Море'];
 const SERAT=[0,0,0,6,14];
+const SIDE=0.22; /* шанс, що зі скрині випаде додатковий (другий) предмет серії */
 const CH=[
  {name:'Макіяж',col:'#f28fa9',items:['Спонж','Пензлик','Туш','Помада','Пудреничка','Палетка','Косметичка']},
  {name:'Парфуми',col:'#e58be6',items:['Крапля','Флакон','Спрей','Набір','Графин']},
@@ -388,7 +389,7 @@ function makeOrder(){
   const d=S.served,maxL=Math.min(7,2+Math.floor(d/6));
   const n=1+(d>=3&&Math.random()<.5?1:0)+(d>=12&&Math.random()<.4?1:0);
   const need=[];
-  for(let i=0;i<n;i++){const c=rnd(2*S.ser),top=Math.min(LEN(c),maxL),lo=Math.max(1,top-2);need.push({c,l:lo+rnd(top-lo+1)})}
+  for(let i=0;i<n;i++){const c=2*rnd(S.ser)+(Math.random()<0.3?1:0),top=Math.min(LEN(c),maxL),lo=Math.max(1,top-2);need.push({c,l:lo+rnd(top-lo+1)})}
   need.sort((a,b)=>a.c-b.c||a.l-b.l);
   const taken=S.orders.map(o=>o.name);let name;
   do{name=NAMES[rnd(NAMES.length)]}while(taken.includes(name)&&taken.length<NAMES.length);
@@ -429,7 +430,7 @@ function spawnFrom(i){
   const n=(empty.length>1&&Math.random()<(l-1)*.12+S.mast.twin*.05)?2:1;
   let fresh2=null;
   for(let k=0;k<n;k++){
-    const p=empty[k].j,c=2*s+rnd(2),lv=Math.random()<(l-1)*.1+S.mast.lucky*.06?2:1;
+    const p=empty[k].j,c=2*s+(Math.random()<SIDE?1:0),lv=Math.random()<(l-1)*.1+S.mast.lucky*.06?2:1;
     S.grid[p]={c,l:lv};pop.add(p);if(mark(S.grid[p]))fresh2=S.grid[p];
   }
   if(fresh2)say('Нова знахідка: '+nm(fresh2.c,fresh2.l)+'.');
