@@ -43,12 +43,15 @@ button:focus-visible,.cell:focus-visible{outline:2px solid var(--chalk);outline-
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 h1{margin:0;font:italic 700 32px/1 var(--display);letter-spacing:.01em}
 h1 small{display:block;font:500 12px/1.2 var(--body);letter-spacing:.04em;color:var(--mute);margin-top:5px}
+.hr{display:flex;align-items:center;gap:8px}
+.upd{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--line);background:var(--panel);font:600 19px/1 var(--body);cursor:pointer;color:var(--chalk)}
+.upd[hidden]{display:none}
 .pill{display:flex;align-items:center;gap:8px;background:var(--panel);border:1.5px solid var(--line);border-radius:999px;padding:7px 14px;font:600 16px var(--body)}
 .pill .coin{width:14px;height:14px}
 </style>
 <header class="top">
   <h1>Ательє Калина<small id="served"></small></h1>
-  <div class="pill" role="status" aria-label="Монети"><i class="coin"></i><b id="coins">0</b></div>
+  <div class="hr"><button type="button" id="upd" class="upd" hidden aria-label="Оновити гру" title="Оновити гру">↻</button><div class="pill" role="status" aria-label="Монети"><i class="coin"></i><b id="coins">0</b></div></div><!-- TEMP-UPDATE: кнопка оновлення, видалити коли не потрібна -->
 </header>
 
 <style>
@@ -607,6 +610,17 @@ window.addEventListener('pointerup',e=>{
   sel=null;render();
 });
 window.addEventListener('pointercancel',()=>{if(!drag)return;const on=drag.on;drag=null;if(on){endDrag();render()}});
+
+/* TEMP-UPDATE: скидає кеш офлайн-версії і завантажує свіжу гру (прогрес не чіпає) */
+if(/github\.io$/.test(location.hostname))$('upd').hidden=false;
+$('upd').addEventListener('click',async()=>{
+  say('Оновлюю…');
+  try{
+    if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}
+    if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}
+  }catch(e){}
+  location.replace(location.pathname+'?u='+Date.now());
+});
 
 /* ---------- старт ---------- */
 function start(d){
