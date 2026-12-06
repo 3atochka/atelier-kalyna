@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#f6efe1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -25,19 +25,23 @@
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{background:var(--ink);color:var(--chalk);font:500 15px/1.35 var(--body);
   background-image:radial-gradient(rgba(43,42,51,.08) 1px,transparent 1.4px);background-size:22px 22px;
   -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit}
 .app{max-width:440px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:12px;
   padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.rot{display:none;position:fixed;inset:0;z-index:200;background:var(--ink);color:var(--chalk);place-items:center;text-align:center;font:600 18px var(--body)}
+.rot p{margin:10px 0 0}
+@media (orientation:landscape) and (max-height:520px){.rot{display:grid}}
 .coin{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--gold);box-shadow:inset 0 0 0 2.5px #fff3cf,inset 0 0 0 4px #a8700a}
 button:focus-visible,.cell:focus-visible{outline:2px solid var(--chalk);outline-offset:2px}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<div class="rot" id="rot" role="alert"><div><svg viewBox="0 0 48 48" width="56" height="56" aria-hidden="true"><rect x="15" y="5" width="18" height="38" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M38 12c4 3 6 7 5 12M43 24l-4-3M43 24l3-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Поверни телефон вертикально</p></div></div>
 <div class="app" id="app">
 <style>
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -615,6 +619,10 @@ window.addEventListener('pointerup',e=>{
   sel=null;render();
 });
 window.addEventListener('pointercancel',()=>{if(!drag)return;const on=drag.on;drag=null;if(on){endDrag();render()}});
+
+/* без масштабування жестами і з фіксацією портретної орієнтації (де система дозволяє) */
+['gesturestart','gesturechange','gestureend','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch(e){}
 
 /* TEMP-UPDATE: скидає кеш офлайн-версії і завантажує свіжу гру (прогрес не чіпає) */
 if(/github\.io$/.test(location.hostname))$('upd').hidden=false;
