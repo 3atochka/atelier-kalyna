@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6efe1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Калина">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Ательє Калина</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Ательє вночі: крейдяні лінії на темно-зеленому сукні. Одна колонка, вітрина-сітка в центрі. */
+:root{
+  --ink:#f6efe1; --panel:#fffaf0; --panel2:#ece2cd; --chalk:#2b2a33; --mute:#6f6a5e; --line:#d6cab0;
+  --gold:#c98a12; --rose:#d9487a; --ok:#23814f;
+  --display:"Cormorant Garamond","Playfair Display",Georgia,serif;
+  --body:"Jost",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--chalk);font:500 15px/1.35 var(--body);
+  background-image:radial-gradient(rgba(43,42,51,.08) 1px,transparent 1.4px);background-size:22px 22px;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit}
+.app{max-width:440px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:12px;
+  padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.coin{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--gold);box-shadow:inset 0 0 0 2.5px #fff3cf,inset 0 0 0 4px #a8700a}
+button:focus-visible,.cell:focus-visible{outline:2px solid var(--chalk);outline-offset:2px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<div class="app" id="app">
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font:italic 700 32px/1 var(--display);letter-spacing:.01em}
+h1 small{display:block;font:500 12px/1.2 var(--body);letter-spacing:.04em;color:var(--mute);margin-top:5px}
+.pill{display:flex;align-items:center;gap:8px;background:var(--panel);border:1.5px solid var(--line);border-radius:999px;padding:7px 14px;font:600 16px var(--body)}
+.pill .coin{width:14px;height:14px}
+</style>
+<header class="top">
+  <h1>Ательє Калина<small id="served"></small></h1>
+  <div class="pill" role="status" aria-label="Монети"><i class="coin"></i><b id="coins">0</b></div>
+</header>
+
+<style>
+.orders{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none}
+.orders::-webkit-scrollbar{display:none}
+.ord{flex:0 0 178px;scroll-snap-align:start;background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.ord.ready{border-color:var(--ok)}
+.who{display:flex;align-items:center;gap:7px}
+.av{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#2b2a33;font:700 13px var(--body)}
+.nm{font:italic 600 19px/1 var(--display);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rw{display:flex;align-items:center;gap:4px;font:600 13px var(--body);color:var(--gold)}
+.needs{display:flex;gap:8px;flex-wrap:wrap;min-height:38px}
+.mini{position:relative;width:38px;height:38px;border-radius:9px}
+.mini.ok::after{content:"✓";position:absolute;right:-5px;bottom:-5px;width:16px;height:16px;border-radius:50%;background:var(--ok);color:#fff;font:700 11px/16px var(--body);text-align:center;z-index:3}
+.mini .pips{bottom:1px}.mini .pips b{width:3px;height:3px}
+.mini .crown{width:52%;left:-4px;top:-6px}
+.oa{display:flex;gap:6px}
+.oa button{height:34px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font:600 13px var(--body);cursor:pointer}
+.serve{flex:1}
+.ord.ready .serve{background:var(--ok);border-color:var(--ok);color:#fff}
+.serve:disabled,.swap:disabled{color:var(--mute);opacity:.7;cursor:default}
+.swap{flex:none;padding:0 10px}
+</style>
+<section aria-label="Замовлення клієнтів"><div class="orders" id="orders"></div></section>
+
+<style>
+.board{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:8px;background:var(--panel);border:1.5px solid var(--line);border-radius:20px;touch-action:none}
+.cell{position:relative;aspect-ratio:1;border-radius:12px;border:1.5px dashed var(--line)}
+.cell.sel{outline:2px solid var(--chalk);outline-offset:1px}
+.cell.over{background:rgba(43,42,51,.08)}
+.item{--dt:color-mix(in srgb,var(--c) calc(var(--p)*1%),var(--panel2));position:absolute;inset:-1.5px;border-radius:inherit;display:grid;place-items:center;background:var(--dt)}
+.item svg.ic{width:86%;height:86%;display:block;margin-top:-3px;overflow:visible}
+.item.max{box-shadow:0 0 0 2px var(--gold),0 0 14px rgba(241,196,92,.45)}
+.item.chest{box-shadow:inset 0 0 0 2px rgba(241,196,92,.55)}
+.item.chest.max{box-shadow:0 0 0 2px var(--gold),0 0 14px rgba(241,196,92,.45)}
+.item.lift{opacity:.3}
+.item.hint{box-shadow:0 0 0 3px var(--gold);animation:hint 1.1s ease-out infinite}
+@keyframes hint{0%{box-shadow:0 0 0 3px var(--gold),0 0 0 0 rgba(201,138,18,.6)}100%{box-shadow:0 0 0 3px var(--gold),0 0 0 12px rgba(201,138,18,0)}}
+.sb{position:absolute;right:-4px;top:-4px;width:19px;height:19px;border-radius:50%;background:color-mix(in srgb,var(--c) 62%,#2b2a33);box-shadow:0 0 0 2px #fff,0 1px 3px rgba(0,0,0,.35);display:grid;place-items:center;z-index:2}
+.sb svg{width:76%;height:76%;display:block}
+.mini .sb{width:15px;height:15px;right:-4px;top:-4px}
+.crown{position:absolute;left:-5px;top:-8px;width:44%;height:auto;z-index:2;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.tapb{position:absolute;right:-4px;bottom:-4px;width:19px;height:19px;border-radius:50%;background:#f3c13f;color:#2b2a33;font:700 15px/19px var(--body);text-align:center;font-style:normal;box-shadow:0 1px 3px rgba(0,0,0,.5);z-index:2;animation:beat 1.8s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+.pips{position:absolute;bottom:3px;left:0;right:0;display:flex;justify-content:center;gap:2px}
+.pips b{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 .7px rgba(0,0,0,.45)}
+.pop{animation:pop .3s ease-out}
+@keyframes pop{0%{transform:scale(.55)}65%{transform:scale(1.1)}100%{transform:scale(1)}}
+.ghost{position:fixed;z-index:60;pointer-events:none;border-radius:12px;transform:translate(-50%,-50%) scale(1.14);box-shadow:0 12px 26px rgba(40,32,18,.35)}
+.stat{display:flex;justify-content:space-between;gap:12px;margin-top:9px;color:var(--mute);font-size:13px;min-height:36px}
+#st{flex:1}
+#free{white-space:nowrap}
+</style>
+<section aria-label="Вітрина"><div class="board" id="board"></div><div class="stat"><span id="st" role="status"></span><span id="free"></span></div></section>
+
+<style>
+.bar{display:grid;grid-template-columns:1.1fr .95fr 1fr 1.25fr;gap:8px;margin-top:auto}
+.bar button{position:relative;height:46px;border-radius:14px;border:1.5px solid var(--line);background:transparent;font:600 12.5px var(--body);cursor:pointer;padding:0 4px}
+#sell{border-style:dashed}
+#sell.over{border-color:var(--gold);background:rgba(201,138,18,.14)}
+.dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--rose)}
+.dot[hidden]{display:none}
+</style>
+<nav class="bar" aria-label="Меню">
+  <button id="sell" type="button"><span id="sellTxt">Продати</span></button>
+  <button type="button" data-t="story">Історія<i class="dot" id="dot" hidden></i></button>
+  <button type="button" data-t="coll">Колекція</button>
+  <button type="button" data-t="mast">Майстерність</button>
+</nav>
+</div>
+
+<style>
+.back{position:fixed;inset:0;background:rgba(40,32,18,.45);z-index:40;display:none}
+.sheet-open .back{display:block}
+.sheet{box-shadow:0 -10px 30px rgba(40,32,18,.18);position:fixed;left:0;right:0;bottom:0;max-width:440px;margin:0 auto;max-height:84%;overflow:auto;background:var(--panel);border:1.5px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;padding:16px 16px max(18px,env(safe-area-inset-bottom));z-index:41;transform:translateY(105%);transition:transform .25s ease;visibility:hidden}
+.sheet-open .sheet{transform:none;visibility:visible}
+.sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sh h2{margin:0;font:italic 700 28px/1 var(--display)}
+.x{height:36px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font:600 13px var(--body)}
+.ch{margin:0 0 16px}
+.ch h3{margin:0 0 5px;font:italic 600 21px/1.1 var(--display)}
+.ch p{margin:0;color:#4a4740;max-width:62ch}
+.lock{color:var(--mute);margin:0}
+.stabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.stab.lk{opacity:.5}
+.stab.lk.on{opacity:1}
+.stab span{white-space:nowrap;font-size:11px}
+.stab{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;border-radius:14px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font:600 13px var(--body)}
+.stab.on{border-color:var(--gold);background:rgba(201,138,18,.14)}
+.stab .ico{position:relative;width:40px;height:40px;border-radius:10px}
+.chbar{display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;padding:7px 12px;border-radius:999px;background:var(--panel2);font:600 14px var(--body)}
+.chbar b{color:var(--gold)}
+.col{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px}
+.ct{position:relative;aspect-ratio:1;border:0;padding:0;background:none;border-radius:10px}
+.ct:not(:nth-child(4n)):not(:last-child)::after{content:"";position:absolute;right:-11px;top:50%;margin-top:-5px;border-left:7px solid var(--mute);border-top:5px solid transparent;border-bottom:5px solid transparent;opacity:.7}
+.ct.unseen{border:1.5px dashed var(--line);display:grid;place-items:center;color:var(--mute);font:600 22px var(--body)}
+.ct>div{position:absolute;inset:0;border-radius:10px}
+.ct .tapb,.stab .tapb,.mini .tapb{display:none}
+#colInfo{margin:0;color:var(--mute);min-height:20px}
+.ms{display:grid;gap:6px;padding:12px;margin-bottom:10px;border:1.5px solid var(--line);border-radius:14px}
+.ms h3{margin:0;font:italic 600 21px/1.1 var(--display)}
+.ms p{margin:0;color:#4a4740}
+.rank{display:flex;gap:5px;align-items:center;color:var(--mute);font-size:13px}
+.rank b{width:14px;height:6px;border-radius:3px;background:var(--line)}
+.rank b.on{background:var(--gold)}
+.buy{height:40px;border-radius:10px;border:1.5px solid var(--gold);background:transparent;color:var(--gold);font:600 14px var(--body);display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.buy:disabled{border-color:var(--line);color:var(--mute);cursor:default}
+.rst{margin-top:6px;width:100%;height:40px;border-radius:10px;border:1.5px dashed var(--line);background:transparent;color:var(--mute);cursor:pointer}
+.rst.sure{border-color:var(--rose);color:var(--rose)}
+</style>
+<div class="back" id="back"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Панель"></aside>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const N=6,SIZE=42,KEY='atelier-kalyna-v3';
+
+/* ---------- кольори й малювання іконок ---------- */
+const defs=$('defs'),GR={};
+const lerp=(h,k)=>{h=h.replace('#','');const f=k>=0?255:0,a=Math.abs(k);
+  return '#'+[0,2,4].map(i=>Math.round(parseInt(h.substr(i,2),16)*(1-a)+f*a).toString(16).padStart(2,'0')).join('')};
+const K=c=>lerp(c,-.5);
+function G(c){
+  const id='g'+c.slice(1);
+  if(!GR[id]){GR[id]=1;defs.insertAdjacentHTML('beforeend','<linearGradient id="'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+lerp(c,.4)+'"/><stop offset=".5" stop-color="'+c+'"/><stop offset="1" stop-color="'+lerp(c,-.24)+'"/></linearGradient>')}
+  return 'url(#'+id+')';
+}
+const st=c=>' stroke="'+K(c)+'" stroke-width="1.4" stroke-linejoin="round"';
+const rr=(x,y,w,h,r,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+G(c)+'"'+st(c)+'/>';
+const ci=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+G(c)+'"'+st(c)+'/>';
+const el=(x,y,a,b,c,rot)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+a+'" ry="'+b+'" fill="'+G(c)+'"'+st(c)+(rot?' transform="rotate('+rot+' '+x+' '+y+')"':'')+'/>';
+const pa=(d,c)=>'<path d="'+d+'" fill="'+G(c)+'"'+st(c)+'/>';
+const ln=(d,c,w)=>{w=w||3;return '<path d="'+d+'" fill="none" stroke="'+K(c)+'" stroke-width="'+(w+2.4)+'" stroke-linecap="round" stroke-linejoin="round"/><path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>'};
+const rg=(x,y,r,c,w)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="'+K(c)+'" stroke-width="'+(w+2.4)+'"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="'+c+'" stroke-width="'+w+'"/>';
+const hl=(x,y,a,b,rot)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+a+'" ry="'+b+'" fill="#fff" opacity=".6"'+(rot?' transform="rotate('+rot+' '+x+' '+y+')"':'')+'/>';
+const C={w:'#f6f0e4',k:'#3b3544',g:'#f3c13f',s:'#cdd3dc',r:'#ec5a5f',p:'#ff86ae',v:'#8f7df2',t:'#46c8bd',n:'#6cc46a',b:'#a8714a',u:'#5aa6f2',o:'#f59a3d',c:'#f4deb8',m:'#e58be6'};
+const star=(x,y,s,c)=>pa('M'+x+' '+(y-s)+'l'+(s*.3)+' '+(s*.7)+' '+(s*.7)+' '+(s*.3)+'-'+(s*.7)+' '+(s*.3)+'-'+(s*.3)+' '+(s*.7)+'-'+(s*.3)+'-'+(s*.7)+'-'+(s*.7)+'-'+(s*.3)+' '+(s*.7)+'-'+(s*.3)+'z',c);
+
+const chest=(col,l,k)=>{
+  const top=lerp(col,.15),R='#ec5a5f';
+  let b='',st=[];
+  if(k===0){ /* Краса: заокруглена скринька з серцем */
+    b=rr(7,22,34,19,8,col)+pa('M7 24C7 12 15 9 24 9s17 3 17 15z',top)+rr(7,22,34,4,1,C.g)
+     +pa('M24 39C17 34 15 31 15 28a4.5 4.5 0 019-1.5 4.5 4.5 0 019 1.5c0 3-2 6-9 11z',R)+hl(19,28,1.6,1.2);
+    st=[[10,40],[38,40],[11,14],[37,14]];
+  }else if(k===1){ /* Мода: валіза з гудзиком */
+    b=rr(6,20,36,22,3,col)+rr(6,14,36,9,3,top)+ln('M19 14v-4a2 2 0 012-2h6a2 2 0 012 2v4',C.k,2.8)
+     +ln('M13 23v19M35 23v19',C.g,2.2)+ci(24,32,5.8,'#fff3dc')
+     +ci(22.5,30.5,.9,C.k)+ci(25.5,30.5,.9,C.k)+ci(22.5,33.5,.9,C.k)+ci(25.5,33.5,.9,C.k);
+    st=[[9,40],[39,40],[9,17],[39,17]];
+  }else if(k===2){ /* Дарунки: коробка з бантом */
+    b=rr(8,22,32,19,2,col)+rr(6,16,36,8,2,top)+rr(21,16,6,25,0,R)
+     +el(17,11.5,6,4.2,R,-22)+el(31,11.5,6,4.2,R,22)+ci(24,13.5,3,'#d63f45');
+    st=[[10,39],[38,39]];
+  }else if(k===3){ /* Кав'ярня: дерев'яний ящик з чашкою */
+    b=rr(7,19,34,22,3,col)+ln('M8 27h32M8 34h32',lerp(col,-.3),1.6)+rr(5,13,38,8,2,top)+ln('M13 21v20M35 21v20',C.g,2.2)
+     +pa('M18 28h12v4.5a6 5.2 0 01-12 0z','#f6f0e4')+ln('M30 29.5c3.5-.8 3.5 3.6 0 3','#f6f0e4',1.6)
+     +ln('M21.5 26.5c-1.6-1.6 1.6-2.4 0-4M26.5 26.5c-1.6-1.6 1.6-2.4 0-4','#f6ecd8',1.4);
+    st=[[10,39],[38,39]];
+  }else{ /* Море: скриня з якорем */
+    b=rr(7,22,34,19,3,col)+pa('M7 23C7 14 14 10 24 10s17 4 17 13z',top)+rr(7,22,34,3,1,C.g)
+     +ln('M24 26v11M19 29h10M17 33c1 4 4 5 7 5s6-1 7-5','#f6f0e4',2)+ci(24,26,2,'#f6f0e4');
+    st=[[10,40],[38,40],[10,14],[38,14]];
+  }
+  return b+(l>=2?st.map(q=>ci(q[0],q[1],2.2,C.g)).join(''):'')+(l>=3?pa('M43 2l3.5 4-3.5 5-3.5-5z',C.u)+hl(42,5,1,1.8):'');
+};
+
+/* ---------- дані: серії, ланцюжки, предмети ---------- */
+const SER=['Краса','Мода','Дарунки','Кав’ярня','Море'];
+const SERAT=[0,0,0,6,14];
+const CH=[
+ {name:'Макіяж',col:'#f28fa9',items:['Спонж','Пензлик','Туш','Помада','Пудреничка','Палетка','Косметичка']},
+ {name:'Парфуми',col:'#e58be6',items:['Крапля','Флакон','Спрей','Набір','Графин']},
+ {name:'Одяг',col:'#a898f5',items:['Ґудзик','Футболка','Спідниця','Блуза','Сукня','Вечірня сукня','Весільна сукня']},
+ {name:'Аксесуари',col:'#5fd0c8',items:['Окуляри','Шарф','Капелюх','Туфлі','Сумочка','Валіза']},
+ {name:'Коштовності',col:'#f1c45c',items:['Перлина','Сережки','Каблучка','Намисто','Діадема','Корона','Скриня скарбів']},
+ {name:'Квіти',col:'#8fd67a',items:['Насінина','Паросток','Троянда','Букет','Кошик','Квітковий візок']},
+ {name:'Кава',col:'#c1865a',items:['Зерно','Пакет зерна','Паперовий стакан','Чашка','Кавник','Кавомашина']},
+ {name:'Десерти',col:'#ff9f6b',items:['Цукерка','Печиво','Морозиво','Кекс','Тістечко','Торт']},
+ {name:'Мешканці моря',col:'#4fa9ff',items:['Морська зірка','Рибка','Восьминіг','Дельфін','Кит']},
+ {name:'Мушлі',col:'#7fd3f0',items:['Мушля','Равлик','Мушля з перлиною','Корал','Підводний скарб']},
+ {name:'Скриня краси',col:'#f28fa9',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
+ {name:'Скриня моди',col:'#a898f5',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
+ {name:'Скриня дарунків',col:'#f1c45c',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
+ {name:'Скриня кав’ярні',col:'#c1865a',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
+ {name:'Скриня моря',col:'#4fa9ff',gen:1,items:['Шкатулка','Скриня','Велика скриня']}
+];
+const LEN=c=>CH[c].items.length;
+const serOf=c=>c<10?c>>1:c-10;
+const SC=[0,1,2,3,4].map(k=>CH[10+k].col);
+const EMB=[
+ '<path d="M12 20C5 15 3 12 3 9a4.5 4.5 0 019-1.5A4.5 4.5 0 0121 9c0 3-2 6-9 11z" fill="#fff"/>',
+ '<circle cx="12" cy="12" r="8" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="9.7" cy="10.2" r="1.3" fill="#fff"/><circle cx="14.3" cy="10.2" r="1.3" fill="#fff"/><circle cx="9.7" cy="13.8" r="1.3" fill="#fff"/><circle cx="14.3" cy="13.8" r="1.3" fill="#fff"/>',
+ '<path d="M12 12C8 7 3 7 4 10.5s5 3 8 1.5zM12 12c4-5 9-5 8-1.5s-5 3-8 1.5z" fill="#fff"/><circle cx="12" cy="12" r="2.2" fill="#fff"/><path d="M12 14l-3 7M12 14l3 7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>',
+ '<path d="M4 10h12v5a6 5.5 0 01-12 0z" fill="#fff"/><path d="M16 11.5c4.5-1 4.5 5 0 4" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 7c-1.5-1.5 1.5-2.5 0-4.5M12 7c-1.5-1.5 1.5-2.5 0-4.5" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>',
+ '<path d="M12 8v12M7.5 12h9M5.5 16.5c1 3 3.5 3.5 6.5 3.5s5.500-.5 6.500-3.5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="5.500" r="2.300" fill="none" stroke="#fff" stroke-width="2.200"/>'
+].map(x=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+x+'</svg>');
+const isGen=x=>x&&x.c>=10;
+
+const IC=[
+[ /* Макіяж */
+ ()=>el(24,26,11,15,C.p,-22)+hl(19,19,2.6,5,-22),
+ ()=>ln('M38 6L23 26',C.v,5)+ln('M24 25L19 31',C.s,7.5)+el(14,36,8,5.5,C.p,-52)+hl(12,34,2,3.5,-52),
+ ()=>rr(15,25,18,17,4,C.v)+rr(21,17,6,9,1.5,C.s)+rr(20,4,8,14,3,C.k)+hl(19.5,33,2,6),
+ ()=>rr(14,28,20,14,3,C.v)+rr(16,23,16,6,1,C.g)+pa('M17 23V14l10-8 4 5v12z',C.r)+hl(21,17,1.6,5),
+ ()=>el(24,33,18,9,C.g)+el(24,29,18,9,C.v)+el(24,29,13,6,C.p)+hl(17,27,5,1.6,-12),
+ ()=>pa('M24 6C13 6 5 14 5 24c0 9 7 17 15 17 4 0 5-3 4-5s0-4 3-4h6c6 0 10-3 10-8C43 13 35 6 24 6z',C.c)+ci(15,20,3.6,C.r)+ci(24,14,3.6,C.g)+ci(33,20,3.6,C.t)+ci(13,30,3.6,C.v),
+ ()=>pa('M12 23V14l5-3 3 3v9z',C.r)+ln('M33 23L37 9',C.v,3)+el(37.5,8,3.6,4.8,C.p)+rr(5,23,38,18,5,C.v)+ln('M17 23v-3a3 3 0 013-3h8a3 3 0 013 3v3',C.g,2.6)+rr(20,29,8,7,2,C.g)+hl(10,28,2,5)
+],
+[ /* Парфуми */
+ ()=>pa('M24 6C24 6 12 22 12 31a12 12 0 0024 0C36 22 24 6 24 6z',C.p)+hl(18,30,2.4,5,20),
+ ()=>rr(19,5,10,7,2,C.g)+rr(21,12,6,6,0,C.s)+rr(11,18,26,24,8,C.p)+rr(17,26,14,9,3,'#ffd3e3')+hl(16,25,2,6),
+ ()=>rr(15,18,18,24,6,C.v)+rr(21,10,6,8,1,C.s)+rr(17,5,14,6,2,C.k)+pa('M31 7h8l1 3h-9z',C.s)+rr(18,26,12,9,2,'#d9d0ff')+hl(19,24,2,6),
+ ()=>rr(5,29,38,12,4,C.p)+rr(8,14,12,16,4,C.v)+rr(11,9,6,6,1,C.g)+rr(24,10,13,20,5,C.t)+rr(27,5,7,6,1,C.g)+hl(11,20,1.6,5)+hl(27,17,1.6,6),
+ ()=>pa('M15 9l3 5 6-6 6 6 3-5v9H15z',C.g)+rr(12,17,24,3,1,C.g)+rr(8,20,32,22,10,C.v)+pa('M24 25l7 7-7 9-7-9z',C.t)+hl(14,27,2.4,6)
+],
+[ /* Одяг */
+ ()=>ci(24,25,15,C.v)+ci(24,25,10,lerp(C.v,.3))+ci(19,20.5,2.2,C.k)+ci(29,20.5,2.2,C.k)+ci(19,29.5,2.2,C.k)+ci(29,29.5,2.2,C.k),
+ ()=>pa('M17 7L5 14l5 9 6-3v21h16V20l6 3 5-9-12-7c-1 4-4 6-7 6s-6-2-7-6z',C.v)+ln('M19 8c1 3.5 3 5 5 5s4-1.5 5-5',C.w,2)+hl(13,16,1.8,4,-30),
+ ()=>pa('M15 9h18l1 6 8 27H6l8-27z',C.v)+rr(14,7,20,6,2,C.g)+ln('M20 18l-4 22M28 18l4 22',lerp(C.v,-.15),1.6),
+ ()=>pa('M17 8L7 13l-1 12 8 2 2-4v17h16V23l2 4 8-2-1-12-10-5c-1 4-4 6-7 6s-6-2-7-6z',C.w)+pa('M24 18l-7-4v8zM24 18l7-4v8z',C.v)+ci(24,18,2.4,C.v),
+ ()=>pa('M17 5h4l3 6 3-6h4l1 12-4 3 12 22H7l12-22-4-3z',C.v)+rr(16,16,16,4,1.5,C.g)+hl(14,30,2,6,16),
+ ()=>pa('M18 4h12l1 13-4 4 14 22H7l14-22-4-4z',C.m)+rr(17,16,14,4,1.5,C.g)+star(24,32,5,C.g)+star(36,12,3,C.g)+star(11,16,2.4,C.g),
+ ()=>pa('M18 7h12l1 10-4 4 15 21H6l15-21-4-4z',C.w)+rr(17,16,14,4,1.5,C.g)+pa('M19 7l2-5 3 3 3-3 2 5z',C.g)+ci(24,31,2.6,C.p)+ci(17,36,2,C.p)+ci(31,36,2,C.p)
+],
+[ /* Аксесуари */
+ ()=>rr(4,17,17,14,6,C.k)+rr(27,17,17,14,6,C.k)+ln('M21 22h6',C.k,2.5)+rr(6.5,19.5,12,9,4,C.u)+rr(29.5,19.5,12,9,4,C.u)+hl(10,22,2.4,1.4,-20)+hl(33,22,2.4,1.4,-20),
+ ()=>pa('M8 13c8 6 24 6 32 0v9c-8 6-24 6-32 0z',C.r)+pa('M31 22h8l2 19h-9z',C.r)+ln('M13 19v4M20 21v4M27 21v4',C.w,1.8)+ln('M33 28h6M33 34h6',C.w,1.8),
+ ()=>el(24,32,20,8,C.c)+pa('M12 32c0-13 6-19 12-19s12 6 12 19z',C.c)+rr(12,26,24,5,1,C.r)+pa('M30 28l7-4v8z',C.r)+hl(19,20,2.4,4,-20),
+ ()=>pa('M6 11h10c1 9 7 15 14 16 7 1 12 3 12 9v3H6z',C.r)+rr(6,36,4.5,8,1,C.k)+pa('M6 41h36v3H6z',C.k)+hl(11,17,1.8,4.5),
+ ()=>ln('M15 20v-4a9 9 0 0118 0v4',C.g,3)+pa('M8 20h32l3 21H5z',C.v)+ci(24,30,3.8,C.g)+hl(12,27,1.8,5),
+ ()=>rr(6,15,36,27,4,C.t)+ln('M18 15v-3a3 3 0 013-3h6a3 3 0 013 3v3',C.k,3)+ln('M14 17v23M34 17v23',lerp(C.t,-.25),2.2)+rr(21,24,6,6,1.5,C.g)+ci(10,40,2,C.k)+ci(38,40,2,C.k)
+],
+[ /* Коштовності */
+ ()=>ci(24,25,14,C.w)+hl(18,19,4.6,3,-35),
+ ()=>rg(24,17,9.5,C.g,3.5)+ci(24,33,6.5,C.w)+hl(22,31,2.2,1.6,-30)+ci(24,8,2.4,C.g),
+ ()=>rg(24,31,11,C.g,5)+pa('M16 13l4-6h8l4 6-8 9z',C.t)+hl(22,10,2.6,1.4,-25),
+ ()=>ln('M7 8c0 17 7 22 17 22s17-5 17-22',C.g,2.4)+ci(11,20,2.8,C.w)+ci(17,27,2.8,C.w)+ci(24,30,2.8,C.w)+ci(31,27,2.8,C.w)+ci(37,20,2.8,C.w)+pa('M24 33l7 6-7 8-7-8z',C.r)+hl(22,38,1.4,2.8),
+ ()=>pa('M5 36l5-18 8 9 6-14 6 14 8-9 5 18z',C.g)+rr(5,35,38,6,2,C.g)+ci(24,29,3.6,C.t)+ci(14,31,2.2,C.r)+ci(34,31,2.2,C.r),
+ ()=>pa('M4 37L7 13l11 11 6-15 6 15 11-11 3 24z',C.g)+rr(4,37,40,7,2,C.g)+ci(7,11,3,C.g)+ci(24,7,3,C.g)+ci(41,11,3,C.g)+ci(24,30,4.8,C.r)+ci(13,32,2.6,C.u)+ci(35,32,2.6,C.u),
+ ()=>ci(15,21,4.6,C.t)+ci(24,17,5.2,C.r)+ci(33,21,4.6,C.u)+ci(9,24,3,C.g)+ci(40,25,3,C.g)+rr(5,24,38,17,3,C.b)+pa('M5 25l2-6h34l2 6z',C.g)+rr(5,32,38,3,0,C.g)+rr(20,29,8,8,2,C.g)+ci(24,33,1.6,C.k)
+],
+[ /* Квіти */
+ ()=>el(24,26,8.5,12.5,'#d9c19a',22)+hl(21,21,2,4.4,22),
+ ()=>el(24,41,11,3.8,C.b)+ln('M24 40V23',C.n,3)+pa('M24 25c-1-9-8-12-15-10 1 8 7 12 15 10z',C.n)+pa('M24 22c1-9 8-12 15-10-1 8-7 12-15 10z',lerp(C.n,.2)),
+ ()=>ln('M24 28v14',C.n,3)+pa('M24 38c-5-1-8-4-9-8 5 0 8 3 9 8z',C.n)+ci(24,18,12,'#f06f92')+ci(24,18,8.2,'#f78fab')+ci(24,18,4.6,'#f06f92')+hl(19,12,3,1.6,-30),
+ ()=>pa('M8 24L24 45 40 24z',C.c)+ci(15,17,7,'#f06f92')+ci(33,17,7,C.p)+ci(24,12,7,C.r)+ci(24,22,5,C.g)+pa('M24 45l-8-8 8 3 8-3z',C.v),
+ ()=>ln('M13 25c0-11 22-11 22 0',C.b,3)+ci(16,22,6,'#f06f92')+ci(24,19,6.5,C.r)+ci(32,22,6,C.p)+pa('M6 27h36l-4 15H10z',C.b)+ln('M10 33h28M12 38h24',lerp(C.b,.3),1.6),
+ ()=>ci(14,22,6,'#f06f92')+ci(23,18,6.5,C.r)+ci(32,22,6,C.p)+ci(27,27,4,C.g)+rr(7,27,29,12,3,C.b)+ln('M36 29h8',C.b,3)+ci(14,40,5.2,C.k)+ci(14,40,2,C.s)+ci(30,40,5.2,C.k)+ci(30,40,2,C.s)
+],
+[ /* Кава */
+ ()=>el(24,26,10,14,'#8a5430',-20)+ln('M20 16c4 6-2 12 3 20','#4a2a14',2)+hl(19,20,2,4,-20),
+ ()=>pa('M14 12h20l3 30H11z','#d8b27a')+rr(14,8,20,7,2,'#b98a52')+ci(24,29,6.5,'#8a5430')+ln('M21 29h6','#f6ecd8',2)+hl(15,24,1.6,7),
+ ()=>pa('M13 14h22l-3 28H16z','#f6f0e4')+rr(11,8,26,7,3,'#4a8f55')+rr(14,24,20,9,0,'#4a8f55')+ci(24,28.5,2.6,'#f6f0e4')+hl(17,20,1.4,4),
+ ()=>el(24,38,19,5,'#f6f0e4')+pa('M10 20h26v9a13 11 0 01-26 0z','#f6f0e4')+ln('M36 23c7-2 8 8 0 9','#f6f0e4',3)+el(23,20.5,13,3,'#8a5430')+ln('M18 12c-3-3 3-4 0-8M26 12c-3-3 3-4 0-8','#cfc6b8',2),
+ ()=>pa('M15 41l3-22h12l3 22z','#e9a64b')+pa('M16 19l-2-8h20l-2 8z','#f0b95e')+rr(19,6,10,6,2,'#8a5430')+ln('M33 18c8 0 8 14 0 14','#6b3f22',3)+hl(20,30,1.8,6),
+ ()=>rr(7,9,34,32,5,'#e9a64b')+rr(11,13,26,10,3,'#4a4350')+ci(17,18,2.6,'#f3c13f')+ci(24,18,2.6,'#ec5a5f')+ci(31,18,2.6,'#7fd39a')+rr(17,25,14,3,1,'#cdd3dc')+rr(19,30,10,9,2,'#f6f0e4')+el(24,32,4,1.2,'#8a5430')+rr(7,38,34,5,2,'#6a5560')
+],
+[ /* Десерти */
+ ()=>pa('M14 25l-8-6v12zM34 25l8-6v12z','#ff7aa8')+el(24,25,10,8,'#ff7aa8')+ln('M19 21c3 3 7 5 10 3','#ffffff',1.8),
+ ()=>ci(24,25,15,'#e0a967')+ci(18,20,2.4,'#6b3f22')+ci(29,22,2.4,'#6b3f22')+ci(21,31,2.4,'#6b3f22')+ci(31,31,2,'#6b3f22')+hl(17,15,4,1.8,-30),
+ ()=>pa('M15 25h18L24 44z','#e0a967')+ci(24,19,10,'#fff3e0')+pa('M14 18c2-9 18-9 20 0c-3 3-5-1-7 2c-2-3-4 0-6-1c-3 2-5 1-7-1z','#8a5430')+ci(24,8,3,'#ec5a5f')+hl(20,16,1.6,2.6),
+ ()=>pa('M12 26h24l-4 16H16z','#f4deb8')+ln('M19 28l2 12M24 28v12M29 28l-2 12','#d9b887',1.5)+el(24,24,14,7,'#ff86ae')+ci(24,14,6,'#ff86ae')+ci(24,8,2.6,'#ec5a5f'),
+ ()=>pa('M6 41V23l36-9v27z','#f4deb8')+pa('M6 23l36-9v6L6 29z','#ff86ae')+rr(6,32,36,3,0,'#fff3e0')+ci(15,18,3.2,'#ec5a5f')+ci(28,15,3,'#ec5a5f')+ci(39,17,2,'#8f7df2'),
+ ()=>rr(8,30,32,12,3,'#f4deb8')+rr(10,20,28,11,3,'#ff86ae')+rr(14,11,20,10,3,'#fff3e0')+ln('M24 4v7','#ec5a5f',2.6)+ci(24,3.5,2.2,'#f3c13f')+ci(14,30,2.2,'#ec5a5f')+ci(24,30,2.2,'#ec5a5f')+ci(34,30,2.2,'#ec5a5f')
+],
+[ /* Мешканці моря */
+ ()=>star(24,25,17,'#4fa9ff')+ci(24,25,2.2,'#e9f4ff'),
+ ()=>pa('M34 25l9-8v16z','#2f7fe0')+el(22,25,14,10,'#4fa9ff')+ln('M25 16v18','#ffffff',2)+ci(15,22,2.8,'#ffffff')+ci(15,22,1.2,'#222222')+hl(20,20,3,1.6,-15),
+ ()=>ln('M12 26c-4 6-1 12 3 11M19 29c-2 6 0 11 3 10M29 29c2 6 0 11-3 10M36 26c4 6 1 12-3 11','#7fb0ff',4.4)+ci(24,18,12,'#7fb0ff')+ci(19,18,2.8,'#ffffff')+ci(29,18,2.8,'#ffffff')+ci(19,18.5,1.2,'#222222')+ci(29,18.5,1.2,'#222222'),
+ ()=>pa('M28 12l2-8 5 7z','#2f7fe0')+pa('M6 30C8 14 22 8 34 12c-3 3-3 6-1 8 4 4 9 3 10 0-1 10-8 20-22 20-8 0-14-4-15-10z','#4fa9ff')+ci(14,26,1.8,'#222222')+ln('M7 31c4 2 8 2 11 0','#ffffff',1.6),
+ ()=>pa('M40 24l4-9 3 10z','#2f7fe0')+pa('M4 28c0-10 9-16 20-16s18 5 20 12c-2 3-5 3-8 1 1 8-6 14-18 14C11 39 4 35 4 28z','#4fa9ff')+el(22,33,12,4.5,'#e9f4ff')+ci(12,24,1.8,'#222222')+ln('M22 12c-1-4 2-6 0-8M27 12c1-4-2-6 0-8','#9fd0ff',2)
+],
+[ /* Мушлі */
+ ()=>pa('M24 8C10 8 5 22 8 34c2 5 8 8 16 8s14-3 16-8c3-12-2-26-16-26z','#7fd3f0')+ln('M24 10v30M16 14l3 26M32 14l-3 26M10 22l8 18M38 22l-8 18','#3f9bc0',1.5)+hl(16,18,3,5,-30),
+ ()=>pa('M8 40c0-6 6-9 12-9l6 9z','#d9946a')+ci(26,22,13,'#f4c9a0')+rg(26,22,7,'#d9946a',2.4)+ci(26,22,2.2,'#d9946a'),
+ ()=>pa('M5 28C5 14 14 8 24 8s19 6 19 20z','#7fd3f0')+ln('M24 9v18M15 11l3 17M33 11l-3 17','#3f9bc0',1.5)+pa('M5 28h38c0 9-8 14-19 14S5 37 5 28z','#4fa9ff')+ci(24,28,7,'#f6f0e4')+hl(22,26,2,2.4),
+ ()=>el(24,43,14,3.5,'#e8c78a')+ln('M24 42V22M24 31c-6 0-9-4-9-10M24 26c6 0 9-4 9-10M15 21c-4-2-5-6-4-10M33 16c4-2 5-6 4-9','#ff6f7f',4.4),
+ ()=>el(24,39,19,5,'#e8c78a')+ci(24,25,12,'#f6f0e4')+hl(19,19,4,3,-35)+star(37,11,5,'#f3c13f')+star(10,14,4,'#ff86ae')+ln('M6 43c6-4 10-4 18 0s12 4 18 0','#4fa9ff',3)
+],
+[()=>chest(CH[10].col,1,0),()=>chest(CH[10].col,2,0),()=>chest(CH[10].col,3,0)],
+[()=>chest(CH[11].col,1,1),()=>chest(CH[11].col,2,1),()=>chest(CH[11].col,3,1)],
+[()=>chest(CH[12].col,1,2),()=>chest(CH[12].col,2,2),()=>chest(CH[12].col,3,2)],
+[()=>chest(CH[13].col,1,3),()=>chest(CH[13].col,2,3),()=>chest(CH[13].col,3,3)],
+[()=>chest(CH[14].col,1,4),()=>chest(CH[14].col,2,4),()=>chest(CH[14].col,3,4)]
+];
+const ICACHE={};
+function icon(c,l){
+  const k=c+'-'+l;
+  if(!ICACHE[k])ICACHE[k]='<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="44" rx="14" ry="2.6" fill="#000" opacity=".28"/>'+IC[c][l-1]()+'</svg>';
+  return ICACHE[k];
+}
+const CROWN='<svg class="crown" viewBox="0 0 24 16" aria-hidden="true"><path d="M2 14L1 4l6 5 5-7 5 7 6-5-1 10z" fill="#f3c13f" stroke="#9a6a14" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="10" r="1.7" fill="#ec5a5f"/></svg>';
+
+const NAMES=['Дарина','Оксана','Єва','Мар’яна','Наталка','Злата','Олеся','Уляна','Христина','Іванна','Ярина'];
+const CHAP=[0,3,8,15,25,40,60];
+const STORY=[
+ ['Ключ і вивіска','Тітка Ліда залишила Мирославі ключ від ательє, вицвілу вивіску з калиною й коробку нитяних котушок. У приміщенні пахло пилом і лавандою. Перші клієнтки вже чекали під дверима.'],
+ ['Ожила вітрина','Після перших замовлень вітрина ожила. У шухляді під касою Мирослава знайшла тітчин блокнот. На кожній сторінці були ескіз і підпис: «Для тієї, хто приходить по пораду, а не по моду».'],
+ ['Двійник блокнота','Клієнтка Дарина розповіла, що бачила такий самий блокнот у майстерні на іншому кінці міста. Хтось змальовував Лідині ескізи, і навіть підписи там були ті самі.'],
+ ['Слід від голки','Мирослава пішла за цим слідом і знайшла стару майстриню Соломію. Виявилося, що вони з Лідою ще замолоду разом малювали ці ескізи, а потім посварилися через дрібницю й роками не бачилися.'],
+ ['Спільна колекція','Соломія запропонувала зробити колекцію вдвох: Лідині лінії та її власний крій. Ательє вперше за багато років світилося допізна, бо до показу лишалося кілька днів.'],
+ ['Тихий показ','Показ вийшов камерним і теплим. Після останнього виходу Мирослава повісила на дверях нову вивіску: ту саму калину, але вже зі свіжою фарбою.'],
+ ['Нова сторінка','Тепер блокнот лежить на вітрині, відкритий на чистій сторінці. Кожен, хто заходить, може залишити там власний ескіз. Ательє Калина працює далі.']
+];
+const MAST=[
+ {k:'lucky',n:'Щасливий крій',d:'Додатковий шанс, що скриня видасть предмет 2 рівня.',step:6,base:40},
+ {k:'twin',n:'Подвійна нитка',d:'Додатковий шанс, що скриня видасть одразу два предмети.',step:5,base:60}
+];
+const MAXR=5;
+
+let S,sel=null,drag=null,ghost=null,tab=null,collS=0,msg='',msgT=null,confirmReset=false;
+const pop=new Set();
+const rnd=n=>Math.floor(Math.random()*n);
+const sellVal=l=>Math.max(1,2**(l-2));
+const nm=(c,l)=>CH[c].items[l-1];
+const hue=s=>[...s].reduce((a,ch)=>a+ch.charCodeAt(0)*37,0)%360;
+const canMerge=(a,b)=>a&&b&&a.c===b.c&&a.l===b.l&&a.l<LEN(a.c);
+
+/* ---------- стан ---------- */
+function fresh(){
+  const g=Array(SIZE).fill(null);
+  [37,39,41].forEach((p,i)=>{g[p]={c:10+i,l:1}});
+  const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
+  [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
+  g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0};
+}
+const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&s.grid.length===SIZE&&Array.isArray(s.orders)&&s.mast;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));return valid(s)?s:null}catch(e){return null}}
+function mark(x){const k=x.c+'-'+x.l;if(S.seen[k])return false;S.seen[k]=1;return true}
+
+/* ---------- замовлення ---------- */
+function makeOrder(){
+  const d=S.served,maxL=Math.min(7,2+Math.floor(d/6));
+  const n=1+(d>=3&&Math.random()<.5?1:0)+(d>=12&&Math.random()<.4?1:0);
+  const need=[];
+  for(let i=0;i<n;i++){const c=rnd(2*S.ser),top=Math.min(LEN(c),maxL),lo=Math.max(1,top-2);need.push({c,l:lo+rnd(top-lo+1)})}
+  need.sort((a,b)=>a.c-b.c||a.l-b.l);
+  const taken=S.orders.map(o=>o.name);let name;
+  do{name=NAMES[rnd(NAMES.length)]}while(taken.includes(name)&&taken.length<NAMES.length);
+  return {name,need};
+}
+function unlockSeries(){
+  if(S.ser>=SER.length||S.served<SERAT[S.ser])return '';
+  for(let i=SIZE-1;i>=0;i--)if(!S.grid[i]){
+    S.grid[i]={c:10+S.ser,l:1};pop.add(i);mark(S.grid[i]);
+    const n=SER[S.ser];S.ser++;return 'Нова серія: '+n+'. Скриня вже на вітрині.';
+  }
+  return '';
+}
+const reward=o=>o.need.reduce((a,n)=>a+3*2**(n.l-1),0);
+function have(){const m={};S.grid.forEach(x=>{if(x){const k=x.c+'-'+x.l;m[k]=(m[k]||0)+1}});return m}
+function canServe(o){
+  const h=have(),u={};
+  return o.need.every(n=>{const k=n.c+'-'+n.l;u[k]=(u[k]||0)+1;return (h[k]||0)>=u[k]});
+}
+function serve(oi){
+  const o=S.orders[oi];if(!o||!canServe(o))return;
+  o.need.forEach(n=>{const i=S.grid.findIndex(x=>x&&x.c===n.c&&x.l===n.l);S.grid[i]=null});
+  const r=reward(o);S.coins+=r;S.served++;S.orders[oi]=makeOrder();
+  if(sel!=null&&!S.grid[sel])sel=null;
+  const nc=CHAP.filter(t=>t<=S.served).length,ns=unlockSeries(),newCh=nc>S.chap;
+  S.chap=Math.max(S.chap,nc);
+  if(ns)say(ns);else if(newCh)say('Відкрилась нова глава історії.');else say('Замовлення виконано: +'+r+' монет.');
+  save();render();
+}
+function swapOrder(oi){if(S.coins<5)return;S.coins-=5;S.orders[oi]=makeOrder();save();render()}
+
+/* ---------- дії на вітрині ---------- */
+function spawnFrom(i){
+  const g=S.grid[i],s=g.c-10,l=g.l,r0=Math.floor(i/N),c0=i%N;
+  const empty=[];S.grid.forEach((x,j)=>{if(!x)empty.push({j,d:Math.abs(Math.floor(j/N)-r0)+Math.abs(j%N-c0)+Math.random()*.9})});
+  if(!empty.length){say('Вітрина повна. Обʼєднай або продай щось.');render();return}
+  empty.sort((a,b)=>a.d-b.d);
+  const n=(empty.length>1&&Math.random()<(l-1)*.12+S.mast.twin*.05)?2:1;
+  let fresh2=null;
+  for(let k=0;k<n;k++){
+    const p=empty[k].j,c=2*s+rnd(2),lv=Math.random()<(l-1)*.1+S.mast.lucky*.06?2:1;
+    S.grid[p]={c,l:lv};pop.add(p);if(mark(S.grid[p]))fresh2=S.grid[p];
+  }
+  if(fresh2)say('Нова знахідка: '+nm(fresh2.c,fresh2.l)+'.');
+  save();render();
+}
+function act(from,to){
+  if(from===to)return;
+  const a=S.grid[from],b=S.grid[to];if(!a)return;
+  if(!b){S.grid[to]=a;S.grid[from]=null;pop.add(to)}
+  else if(canMerge(a,b)){
+    const r={c:a.c,l:a.l+1};S.grid[to]=r;S.grid[from]=null;pop.add(to);
+    if(mark(r))say('Нова знахідка: '+nm(r.c,r.l)+'.');
+  }else{S.grid[from]=b;S.grid[to]=a;pop.add(to);pop.add(from)}
+  save();
+}
+function sellAt(i){
+  const x=S.grid[i];if(!x)return;
+  if(isGen(x)){say('Скриню не можна продати: з неї виходять предмети.');return}
+  const v=sellVal(x.l);S.coins+=v;S.grid[i]=null;sel=null;
+  say('Продано: '+nm(x.c,x.l)+' (+'+v+').');save();
+}
+function tap(i){
+  const x=S.grid[i],a=sel!=null?S.grid[sel]:null;
+  if(isGen(x)&&!canMerge(a,x)){sel=null;spawnFrom(i);return}
+  if(sel==null){if(x)sel=i}
+  else if(sel===i){sel=null}
+  else if(!a){sel=x?i:null}
+  else if(!x||canMerge(a,x)){act(sel,i);sel=null}
+  else sel=i;
+  render();
+}
+
+/* ---------- відмальовування ---------- */
+function itemHTML(c,l,extra){
+  const n=LEN(c),max=l===n,gen=CH[c].gen;
+  return '<div class="item'+(max?' max':'')+(gen?' chest':'')+(extra?' '+extra:'')+'" style="--c:'+SC[serOf(c)]+';--p:'+(14+Math.round(26*l/n))+'">'+(gen?'':'<i class="sb">'+EMB[serOf(c)]+'</i>')+icon(c,l)+'<i class="pips">'+'<b></b>'.repeat(l)+'</i>'+(max?CROWN:'')+(gen?'<i class="tapb">+</i>':'')+'</div>';
+}
+function renderHeader(){$('served').textContent='Обслужено клієнтів: '+S.served;$('coins').textContent=S.coins}
+function renderOrders(){
+  const h=have();
+  $('orders').innerHTML=S.orders.map((o,oi)=>{
+    const u={},ready=canServe(o);
+    const chips=o.need.map(n=>{
+      const k=n.c+'-'+n.l;u[k]=(u[k]||0)+1;const ok=(h[k]||0)>=u[k];
+      return '<div class="mini'+(ok?' ok':'')+'" title="'+nm(n.c,n.l)+', рівень '+n.l+'" aria-label="'+nm(n.c,n.l)+', рівень '+n.l+(ok?', є на вітрині':'')+'">'+itemHTML(n.c,n.l)+'</div>';
+    }).join('');
+    return '<div class="ord'+(ready?' ready':'')+'"><div class="who"><span class="av" style="background:hsl('+hue(o.name)+' 55% 72%)">'+o.name[0]+'</span><span class="nm">'+o.name+'</span><span class="rw">+'+reward(o)+'<i class="coin"></i></span></div><div class="needs">'+chips+'</div><div class="oa"><button type="button" class="serve" data-o="'+oi+'"'+(ready?'':' disabled')+'>'+(ready?'Здати':'Бракує')+'</button><button type="button" class="swap" data-s="'+oi+'" aria-label="Замінити замовлення за 5 монет"'+(S.coins>=5?'':' disabled')+'>↻ 5</button></div></div>';
+  }).join('');
+}
+function renderBoard(){
+  let h='';
+  const sx=sel!=null?S.grid[sel]:null,sa=sx&&!isGen(sx)?serOf(sx.c):-1;
+  for(let i=0;i<SIZE;i++){
+    const x=S.grid[i];
+    h+='<div class="cell'+(i===sel?' sel':'')+'" data-i="'+i+'"'+(x?' tabindex="0" role="button" aria-label="'+nm(x.c,x.l)+', рівень '+x.l+(isGen(x)?'. Торкнись, щоб отримати предмет':'')+'"':'')+'>'+(x?itemHTML(x.c,x.l,(pop.has(i)?'pop ':'')+(isGen(x)&&serOf(x.c)===sa?'hint':'')):'')+'</div>';
+  }
+  $('board').innerHTML=h;pop.clear();
+}
+function renderStatus(){
+  const free=S.grid.filter(x=>!x).length;let t;
+  const a=sel!=null?S.grid[sel]:null;
+  if(msg)t=msg;
+  else if(a)t=nm(a.c,a.l)+' · '+SER[serOf(a.c)]+', рівень '+a.l+' з '+LEN(a.c)+'. '+(a.l===LEN(a.c)?'Найвищий рівень: для замовлень або на продаж.':'Торкнись такого самого, щоб обʼєднати.');
+  else t=S.served<3?'Торкнись скрині, щоб отримати предмет. Однакові предмети перетягуй один на одного.':'Торкнись предмета, щоб побачити назву.';
+  $('st').textContent=t;$('free').textContent='Вільно: '+free;
+}
+function renderSell(){
+  const a=sel!=null?S.grid[sel]:null;
+  $('sellTxt').textContent=a&&!isGen(a)?'Продати +'+sellVal(a.l):'Продати';
+}
+function renderBar(){$('dot').hidden=!(S.chap>S.chapSeen)}
+function render(){renderHeader();renderOrders();renderBoard();renderStatus();renderSell();renderBar();if(tab)renderSheet()}
+function say(t){msg=t;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},3200);renderStatus()}
+
+/* ---------- панелі ---------- */
+function openSheet(t){tab=t;confirmReset=false;document.body.classList.add('sheet-open');renderSheet();$('sheet').scrollTop=0;
+  if(t==='story'){S.chapSeen=S.chap;save();renderBar()}}
+function closeSheet(){tab=null;confirmReset=false;document.body.classList.remove('sheet-open')}
+function renderSheet(){
+  let title,body;
+  if(tab==='story'){
+    title='Історія';
+    body=STORY.map((s,i)=>i<S.chap?'<article class="ch"><h3>Глава '+(i+1)+'. '+s[0]+'</h3><p>'+s[1]+'</p></article>':
+      i===S.chap?'<p class="lock">Глава '+(i+1)+' відкриється після '+CHAP[i]+' клієнтів. Ще '+(CHAP[i]-S.served)+'.</p>':'').join('');
+  }else if(tab==='coll'){
+    const total=CH.reduce((a,c)=>a+c.items.length,0);
+    title='Колекція · '+Object.keys(S.seen).length+' з '+total;
+    const chains=[2*collS,2*collS+1,10+collS];
+    body='<div class="stabs">'+SER.map((n,i)=>'<button type="button" class="stab'+(i===collS?' on':'')+(i>=S.ser?' lk':'')+'" data-ser="'+i+'"><div class="ico">'+itemHTML(2*i,4)+'</div><span>'+n+'</span></button>').join('')+'</div><p id="colInfo">Торкнись предмета, щоб побачити назву.</p>'+
+      chains.map(c=>{
+        const n=LEN(c),got=CH[c].items.filter((_,li)=>S.seen[c+'-'+(li+1)]).length;
+        return '<div class="chbar"><span>'+CH[c].name+'</span><b>'+got+'/'+n+'</b></div><div class="col">'+
+          CH[c].items.map((_,li)=>S.seen[c+'-'+(li+1)]?'<button type="button" class="ct" data-n="'+c+'-'+(li+1)+'" aria-label="'+CH[c].items[li]+'"><div>'+itemHTML(c,li+1)+'</div></button>':'<div class="ct unseen" aria-label="Ще не знайдено">?</div>').join('')+'</div>';
+      }).join('');
+  }else{
+    title='Майстерність';
+    body=MAST.map(m=>{
+      const r=S.mast[m.k],cost=m.base*2**r,max=r>=MAXR;
+      return '<div class="ms"><h3>'+m.n+'</h3><p>'+m.d+'</p><div class="rank">'+Array.from({length:MAXR},(_,i)=>'<b class="'+(i<r?'on':'')+'"></b>').join('')+'<span>&nbsp;Бонус: '+r*m.step+'%</span></div><button type="button" class="buy" data-m="'+m.k+'"'+(max||S.coins<cost?' disabled':'')+'>'+(max?'Максимум':'Покращити · '+cost+' <i class="coin"></i>')+'</button></div>';
+    }).join('')+'<button type="button" class="rst'+(confirmReset?' sure':'')+'" id="rst">'+(confirmReset?'Точно? Увесь прогрес зникне':'Почати спочатку')+'</button>';
+  }
+  $('sheet').innerHTML='<div class="sh"><h2>'+title+'</h2><button type="button" class="x" id="closeX">Закрити</button></div>'+body;
+}
+
+/* ---------- події ---------- */
+$('orders').addEventListener('click',e=>{
+  const s=e.target.closest('.serve'),w=e.target.closest('.swap');
+  if(s&&!s.disabled)serve(+s.dataset.o);else if(w&&!w.disabled)swapOrder(+w.dataset.s);
+});
+$('sell').addEventListener('click',()=>{if(sel!=null&&S.grid[sel]){sellAt(sel);render()}else say('Обери предмет або перетягни його сюди.')});
+document.querySelector('.bar').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)openSheet(b.dataset.t)});
+$('back').addEventListener('click',closeSheet);
+$('sheet').addEventListener('click',e=>{
+  if(e.target.closest('#closeX'))return closeSheet();
+  const sr=e.target.closest('[data-ser]');
+  if(sr){collS=+sr.dataset.ser;renderSheet();return}
+  const m=e.target.closest('[data-m]');
+  if(m){const d=MAST.find(x=>x.k===m.dataset.m),r=S.mast[d.k],cost=d.base*2**r;
+    if(r<MAXR&&S.coins>=cost){S.coins-=cost;S.mast[d.k]++;save();render()}return}
+  const n=e.target.closest('[data-n]');
+  if(n){const [c,l]=n.dataset.n.split('-').map(Number);$('colInfo').textContent=nm(c,l)+', рівень '+l+' з '+LEN(c)+'.';return}
+  if(e.target.closest('#rst')){
+    if(!confirmReset){confirmReset=true;renderSheet();return}
+    S=fresh();S.orders.push(makeOrder(),makeOrder(),makeOrder());S.grid.forEach(x=>x&&mark(x));sel=null;save();closeSheet();render();
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tab)closeSheet()});
+
+const board=$('board');
+board.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;
+  const cell=e.target.closest('.cell');if(!cell)return;
+  drag={i:+cell.dataset.i,x:e.clientX,y:e.clientY,on:false};
+});
+board.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  const cell=e.target.closest('.cell');if(!cell)return;
+  e.preventDefault();const i=+cell.dataset.i;tap(i);
+  const c=board.children[i];if(c)c.focus();
+});
+function startGhost(){
+  const cell=board.children[drag.i],r=cell.getBoundingClientRect();
+  ghost=document.createElement('div');ghost.className='ghost';
+  ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';
+  ghost.innerHTML=cell.innerHTML.replace(' pop','');
+  document.body.appendChild(ghost);
+  const it=cell.querySelector('.item');if(it)it.classList.add('lift');
+  const dx=S.grid[drag.i];
+  if(dx&&!isGen(dx))[...board.children].forEach((c,j)=>{const y=S.grid[j];if(y&&isGen(y)&&serOf(y.c)===serOf(dx.c)){const t=c.querySelector('.item');if(t)t.classList.add('hint')}});
+}
+function clearOver(){document.querySelectorAll('.over').forEach(n=>n.classList.remove('over'))}
+function endDrag(){if(ghost){ghost.remove();ghost=null}clearOver()}
+window.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(!drag.on){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
+    if(!S.grid[drag.i]){drag=null;return}
+    drag.on=true;startGhost();
+  }
+  ghost.style.left=e.clientX+'px';ghost.style.top=(e.clientY-18)+'px';
+  clearOver();
+  const t=document.elementFromPoint(e.clientX,e.clientY);
+  const c=t&&t.closest('.cell');
+  if(c&&+c.dataset.i!==drag.i)c.classList.add('over');else if(t&&t.closest('#sell'))$('sell').classList.add('over');
+});
+window.addEventListener('pointerup',e=>{
+  if(!drag)return;
+  const d=drag;drag=null;
+  if(!d.on){tap(d.i);return}
+  const t=document.elementFromPoint(e.clientX,e.clientY);
+  endDrag();
+  const c=t&&t.closest('.cell');
+  if(c)act(d.i,+c.dataset.i);else if(t&&t.closest('#sell'))sellAt(d.i);
+  sel=null;render();
+});
+window.addEventListener('pointercancel',()=>{if(!drag)return;const on=drag.on;drag=null;if(on){endDrag();render()}});
+
+/* ---------- старт ---------- */
+function start(d){
+  S=valid(d)?d:(load()||fresh());
+  S.seen=S.seen||{};S.chapSeen=S.chapSeen||0;S.ser=S.ser||3;
+  S.chap=CHAP.filter(t=>t<=S.served).length;
+  S.grid.forEach(x=>x&&mark(x));
+  unlockSeries();
+  while(S.orders.length<3)S.orders.push(makeOrder());
+  render();
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>S);
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+})();
+</script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}</script>
+</body>
+</html>
