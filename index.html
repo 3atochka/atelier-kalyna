@@ -395,7 +395,9 @@ function fresh(){
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&s.grid.length===SIZE&&Array.isArray(s.orders)&&s.mast;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));return valid(s)?s:null}catch(e){return null}}
-function mark(x){const k=x.c+'-'+x.l;if(S.seen[k])return false;S.seen[k]=1;return true}
+const key=x=>x.c+'-'+x.l;
+const tally=a=>{const m={};a.forEach(x=>{const k=key(x);m[k]=(m[k]||0)+1});return m};
+function mark(x){const k=key(x);if(S.seen[k])return false;S.seen[k]=1;return true}
 
 /* ---------- замовлення ---------- */
 function makeOrder(){
@@ -418,8 +420,7 @@ function unlockSeries(){
 }
 /* Купець: якщо на вітрині є 3 однакові предмети максимального рівня, приходить особливий клієнт і купує їх */
 function vipOrder(){
-  const m={};
-  S.grid.forEach(x=>{if(x&&!isGen(x)&&x.l===LEN(x.c)){const k=x.c+'-'+x.l;m[k]=(m[k]||0)+1}});
+  const m=tally(S.grid.filter(x=>x&&!isGen(x)&&x.l===LEN(x.c)));
   const ks=Object.keys(m).filter(k=>m[k]>=3).sort((a,b)=>(+b.split('-')[0])-(+a.split('-')[0]));
   if(!ks.length)return null;
   const [c,l]=ks[0].split('-').map(Number);
@@ -428,10 +429,10 @@ function vipOrder(){
 const vipReward=o=>Math.round(reward(o)*1.5);
 let lastVip=null;
 const reward=o=>o.need.reduce((a,n)=>a+3*2**(n.l-1),0);
-function have(){const m={};S.grid.forEach(x=>{if(x){const k=x.c+'-'+x.l;m[k]=(m[k]||0)+1}});return m}
+const have=()=>tally(S.grid.filter(Boolean));
 function canServe(o){
-  const h=have(),u={};
-  return o.need.every(n=>{const k=n.c+'-'+n.l;u[k]=(u[k]||0)+1;return (h[k]||0)>=u[k]});
+  const h=have(),u=tally(o.need);
+  return Object.keys(u).every(k=>(h[k]||0)>=u[k]);
 }
 function serve(oi){
   const vip=oi==='vip',o=vip?vipOrder():S.orders[oi];if(!o||!canServe(o))return;
@@ -497,13 +498,13 @@ function renderOrders(){
   const h=have();
   const list=S.orders.map((o,oi)=>({o,oi})),v=vipOrder();
   if(v)list.unshift({o:v,oi:'vip'});
-  const vk=v?v.need[0].c+'-'+v.need[0].l:null;
+  const vk=v?key(v.need[0]):null;
   if(vk&&vk!==lastVip){lastVip=vk;$('orders').scrollLeft=0;msg='Прийшов купець: бере 3 × '+nm(v.need[0].c,v.need[0].l)+' з бонусом.';clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},3600)}
   else if(!vk)lastVip=null;
   $('orders').innerHTML=list.map(({o,oi})=>{
     const u={},ready=canServe(o);
     const chips=o.need.map(n=>{
-      const k=n.c+'-'+n.l;u[k]=(u[k]||0)+1;const ok=(h[k]||0)>=u[k];
+      const k=key(n);u[k]=(u[k]||0)+1;const ok=(h[k]||0)>=u[k];
       return '<div class="mini'+(ok?' ok':'')+'" title="'+nm(n.c,n.l)+', рівень '+n.l+'" aria-label="'+nm(n.c,n.l)+', рівень '+n.l+(ok?', є на вітрині':'')+'">'+itemHTML(n.c,n.l)+'</div>';
     }).join('');
     return '<div class="ord'+(ready?' ready':'')+(o.vip?' vip':'')+'"><div class="who"><span class="av" style="background:'+(o.vip?'#f3c13f':'hsl('+hue(o.name)+' 55% 72%)')+'">'+(o.vip?'★':o.name[0])+'</span><span class="nm">'+o.name+'</span><span class="rw">+'+(o.vip?vipReward(o):reward(o))+'<i class="coin"></i></span></div><div class="needs">'+chips+'</div><div class="oa"><button type="button" class="serve" data-o="'+oi+'"'+(ready?'':' disabled')+'>'+(o.vip?'Продати':ready?'Здати':'Бракує')+'</button>'+(o.vip?'':'<button type="button" class="swap" data-s="'+oi+'" aria-label="Замінити замовлення за 5 монет"'+(S.coins>=5?'':' disabled')+'>↻ 5</button>')+'</div></div>';
@@ -512,10 +513,10 @@ function renderOrders(){
 function renderBoard(){
   let h='';
   const sx=sel!=null?S.grid[sel]:null,sa=sx&&!isGen(sx)?serOf(sx.c):-1;
-  const nd=new Set(),vv=vipOrder();S.orders.concat(vv?[vv]:[]).forEach(o=>o.need.forEach(n=>nd.add(n.c+'-'+n.l)));
+  const nd=new Set(),vv=vipOrder();S.orders.concat(vv?[vv]:[]).forEach(o=>o.need.forEach(n=>nd.add(key(n))));
   for(let i=0;i<SIZE;i++){
     const x=S.grid[i];
-    h+='<div class="cell'+(i===sel?' sel':'')+'" data-i="'+i+'"'+(x?' tabindex="0" role="button" aria-label="'+nm(x.c,x.l)+', рівень '+x.l+(isGen(x)?'. Торкнись, щоб отримати предмет':'')+'"':'')+'>'+(x?itemHTML(x.c,x.l,(pop.has(i)?'pop ':'')+(isGen(x)&&serOf(x.c)===sa?'hint ':'')+(!isGen(x)&&nd.has(x.c+'-'+x.l)?'need':'')):'')+'</div>';
+    h+='<div class="cell'+(i===sel?' sel':'')+'" data-i="'+i+'"'+(x?' tabindex="0" role="button" aria-label="'+nm(x.c,x.l)+', рівень '+x.l+(isGen(x)?'. Торкнись, щоб отримати предмет':'')+'"':'')+'>'+(x?itemHTML(x.c,x.l,(pop.has(i)?'pop ':'')+(isGen(x)&&serOf(x.c)===sa?'hint ':'')+(!isGen(x)&&nd.has(key(x))?'need':'')):'')+'</div>';
   }
   $('board').innerHTML=h;pop.clear();
 }
