@@ -489,48 +489,52 @@ function tap(i){
 }
 
 /* ---------- відмальовування ---------- */
+const cls=(...a)=>a.filter(Boolean).join(' ');
 function itemHTML(c,l,extra){
-  const n=LEN(c),max=l===n,gen=CH[c].gen;
-  return '<div class="item'+(max?' max':'')+(gen?' chest':'')+(extra?' '+extra:'')+'" style="--c:'+SC[serOf(c)]+';--p:'+(14+Math.round(26*l/n))+'">'+(gen?'':'<i class="sb">'+EMB[serOf(c)]+'</i>')+icon(c,l)+'<i class="pips">'+'<b></b>'.repeat(l)+'</i>'+(max?CROWN:'')+(gen?'<i class="tapb">+</i>':'')+'</div>';
+  const n=LEN(c),max=l===n,gen=CH[c].gen,k=serOf(c);
+  return `<div class="${cls('item',max&&'max',gen&&'chest',extra)}" style="--c:${SC[k]};--p:${14+Math.round(26*l/n)}">${gen?'':`<i class="sb">${EMB[k]}</i>`}${icon(c,l)}<i class="pips">${'<b></b>'.repeat(l)}</i>${max?CROWN:''}${gen?'<i class="tapb">+</i>':''}</div>`;
 }
-function renderHeader(){$('served').textContent='Обслужено клієнтів: '+S.served;$('coins').textContent=S.coins}
+function renderHeader(){$('served').textContent=`Обслужено клієнтів: ${S.served}`;$('coins').textContent=S.coins}
+function chip(n,ok){
+  const t=`${nm(n.c,n.l)}, рівень ${n.l}`;
+  return `<div class="${cls('mini',ok&&'ok')}" title="${t}" aria-label="${t}${ok?', є на вітрині':''}">${itemHTML(n.c,n.l)}</div>`;
+}
 function renderOrders(){
-  const h=have();
-  const list=S.orders.map((o,oi)=>({o,oi})),v=vipOrder();
+  const h=have(),v=vipOrder();
+  const list=S.orders.map((o,oi)=>({o,oi}));
   if(v)list.unshift({o:v,oi:'vip'});
   const vk=v?key(v.need[0]):null;
-  if(vk&&vk!==lastVip){lastVip=vk;$('orders').scrollLeft=0;msg='Прийшов купець: бере 3 × '+nm(v.need[0].c,v.need[0].l)+' з бонусом.';clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},3600)}
+  if(vk&&vk!==lastVip){lastVip=vk;$('orders').scrollLeft=0;msg=`Прийшов купець: бере 3 × ${nm(v.need[0].c,v.need[0].l)} з бонусом.`;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},3600)}
   else if(!vk)lastVip=null;
   $('orders').innerHTML=list.map(({o,oi})=>{
-    const u={},ready=canServe(o);
-    const chips=o.need.map(n=>{
-      const k=key(n);u[k]=(u[k]||0)+1;const ok=(h[k]||0)>=u[k];
-      return '<div class="mini'+(ok?' ok':'')+'" title="'+nm(n.c,n.l)+', рівень '+n.l+'" aria-label="'+nm(n.c,n.l)+', рівень '+n.l+(ok?', є на вітрині':'')+'">'+itemHTML(n.c,n.l)+'</div>';
-    }).join('');
-    return '<div class="ord'+(ready?' ready':'')+(o.vip?' vip':'')+'"><div class="who"><span class="av" style="background:'+(o.vip?'#f3c13f':'hsl('+hue(o.name)+' 55% 72%)')+'">'+(o.vip?'★':o.name[0])+'</span><span class="nm">'+o.name+'</span><span class="rw">+'+(o.vip?vipReward(o):reward(o))+'<i class="coin"></i></span></div><div class="needs">'+chips+'</div><div class="oa"><button type="button" class="serve" data-o="'+oi+'"'+(ready?'':' disabled')+'>'+(o.vip?'Продати':ready?'Здати':'Бракує')+'</button>'+(o.vip?'':'<button type="button" class="swap" data-s="'+oi+'" aria-label="Замінити замовлення за 5 монет"'+(S.coins>=5?'':' disabled')+'>↻ 5</button>')+'</div></div>';
+    const u={},ready=canServe(o),vip=o.vip;
+    const chips=o.need.map(n=>{const k=key(n);u[k]=(u[k]||0)+1;return chip(n,(h[k]||0)>=u[k])}).join('');
+    const bg=vip?'#f3c13f':`hsl(${hue(o.name)} 55% 72%)`;
+    return `<div class="${cls('ord',ready&&'ready',vip&&'vip')}"><div class="who"><span class="av" style="background:${bg}">${vip?'★':o.name[0]}</span><span class="nm">${o.name}</span><span class="rw">+${vip?vipReward(o):reward(o)}<i class="coin"></i></span></div><div class="needs">${chips}</div><div class="oa"><button type="button" class="serve" data-o="${oi}"${ready?'':' disabled'}>${vip?'Продати':ready?'Здати':'Бракує'}</button>${vip?'':`<button type="button" class="swap" data-s="${oi}" aria-label="Замінити замовлення за 5 монет"${S.coins>=5?'':' disabled'}>↻ 5</button>`}</div></div>`;
   }).join('');
 }
 function renderBoard(){
-  let h='';
   const sx=sel!=null?S.grid[sel]:null,sa=sx&&!isGen(sx)?serOf(sx.c):-1;
-  const nd=new Set(),vv=vipOrder();S.orders.concat(vv?[vv]:[]).forEach(o=>o.need.forEach(n=>nd.add(key(n))));
-  for(let i=0;i<SIZE;i++){
-    const x=S.grid[i];
-    h+='<div class="cell'+(i===sel?' sel':'')+'" data-i="'+i+'"'+(x?' tabindex="0" role="button" aria-label="'+nm(x.c,x.l)+', рівень '+x.l+(isGen(x)?'. Торкнись, щоб отримати предмет':'')+'"':'')+'>'+(x?itemHTML(x.c,x.l,(pop.has(i)?'pop ':'')+(isGen(x)&&serOf(x.c)===sa?'hint ':'')+(!isGen(x)&&nd.has(key(x))?'need':'')):'')+'</div>';
-  }
-  $('board').innerHTML=h;pop.clear();
+  const vv=vipOrder(),nd=new Set();
+  S.orders.concat(vv?[vv]:[]).forEach(o=>o.need.forEach(n=>nd.add(key(n))));
+  $('board').innerHTML=S.grid.map((x,i)=>{
+    const gen=x&&isGen(x);
+    const inner=x?itemHTML(x.c,x.l,cls(pop.has(i)&&'pop',gen&&serOf(x.c)===sa&&'hint',!gen&&nd.has(key(x))&&'need')):'';
+    const a11y=x?` tabindex="0" role="button" aria-label="${nm(x.c,x.l)}, рівень ${x.l}${gen?'. Торкнись, щоб отримати предмет':''}"`:'';
+    return `<div class="${cls('cell',i===sel&&'sel')}" data-i="${i}"${a11y}>${inner}</div>`;
+  }).join('');
+  pop.clear();
 }
 function renderStatus(){
-  const free=S.grid.filter(x=>!x).length;let t;
-  const a=sel!=null?S.grid[sel]:null;
-  if(msg)t=msg;
-  else if(a)t=nm(a.c,a.l)+' · '+SER[serOf(a.c)]+', рівень '+a.l+' з '+LEN(a.c)+'. '+(a.l===LEN(a.c)?'Найвищий рівень: для замовлень або на продаж.':'Торкнись такого самого, щоб обʼєднати.');
-  else t=S.served<3?'Торкнись скрині, щоб отримати предмет. Однакові предмети перетягуй один на одного.':'Торкнись предмета, щоб побачити назву.';
-  $('st').textContent=t;$('free').textContent='Вільно: '+free;
+  const free=S.grid.filter(x=>!x).length,a=sel!=null?S.grid[sel]:null;
+  const t=msg||(a
+    ?`${nm(a.c,a.l)} · ${SER[serOf(a.c)]}, рівень ${a.l} з ${LEN(a.c)}. ${a.l===LEN(a.c)?'Найвищий рівень: для замовлень або на продаж.':'Торкнись такого самого, щоб обʼєднати.'}`
+    :S.served<3?'Торкнись скрині, щоб отримати предмет. Однакові предмети перетягуй один на одного.':'Торкнись предмета, щоб побачити назву.');
+  $('st').textContent=t;$('free').textContent=`Вільно: ${free}`;
 }
 function renderSell(){
   const a=sel!=null?S.grid[sel]:null;
-  $('sellTxt').textContent=a&&!isGen(a)?'Продати +'+sellVal(a.l):'Продати';
+  $('sellTxt').textContent=a&&!isGen(a)?`Продати +${sellVal(a.l)}`:'Продати';
 }
 function renderBar(){$('dot').hidden=!(S.chap>S.chapSeen)}
 function render(){renderHeader();renderOrders();renderBoard();renderStatus();renderSell();renderBar();if(tab)renderSheet()}
@@ -544,26 +548,26 @@ function renderSheet(){
   let title,body;
   if(tab==='story'){
     title='Історія';
-    body=STORY.map((s,i)=>i<S.chap?'<article class="ch"><h3>Глава '+(i+1)+'. '+s[0]+'</h3><p>'+s[1]+'</p></article>':
-      i===S.chap?'<p class="lock">Глава '+(i+1)+' відкриється після '+CHAP[i]+' клієнтів. Ще '+(CHAP[i]-S.served)+'.</p>':'').join('');
+    body=STORY.map(([t,d],i)=>i<S.chap?`<article class="ch"><h3>Глава ${i+1}. ${t}</h3><p>${d}</p></article>`
+      :i===S.chap?`<p class="lock">Глава ${i+1} відкриється після ${CHAP[i]} клієнтів. Ще ${CHAP[i]-S.served}.</p>`:'').join('');
   }else if(tab==='coll'){
-    const total=CH.reduce((a,c)=>a+c.items.length,0);
-    title='Колекція · '+Object.keys(S.seen).length+' з '+total;
-    const chains=[2*collS,2*collS+1,10+collS];
-    body='<div class="stabs">'+SER.map((n,i)=>'<button type="button" class="stab'+(i===collS?' on':'')+(i>=S.ser?' lk':'')+'" data-ser="'+i+'"><div class="ico">'+itemHTML(2*i,4)+'</div><span>'+n+'</span></button>').join('')+'</div><p id="colInfo">Торкнись предмета, щоб побачити назву.</p>'+
-      chains.map(c=>{
-        const n=LEN(c),got=CH[c].items.filter((_,li)=>S.seen[c+'-'+(li+1)]).length;
-        return '<div class="chbar"><span>'+CH[c].name+'</span><b>'+got+'/'+n+'</b></div><div class="col">'+
-          CH[c].items.map((_,li)=>S.seen[c+'-'+(li+1)]?'<button type="button" class="ct" data-n="'+c+'-'+(li+1)+'" aria-label="'+CH[c].items[li]+'"><div>'+itemHTML(c,li+1)+'</div></button>':'<div class="ct unseen" aria-label="Ще не знайдено">?</div>').join('')+'</div>';
-      }).join('');
+    const total=CH.reduce((a,c)=>a+c.items.length,0),found=(c,l)=>S.seen[key({c,l})];
+    title=`Колекція · ${Object.keys(S.seen).length} з ${total}`;
+    const tabs=SER.map((n,i)=>`<button type="button" class="${cls('stab',i===collS&&'on',i>=S.ser&&'lk')}" data-ser="${i}"><div class="ico">${itemHTML(2*i,4)}</div><span>${n}</span></button>`).join('');
+    const chain=c=>{
+      const it=CH[c].items,got=it.filter((_,li)=>found(c,li+1)).length;
+      const cells=it.map((name,li)=>found(c,li+1)?`<button type="button" class="ct" data-n="${c}-${li+1}" aria-label="${name}"><div>${itemHTML(c,li+1)}</div></button>`:'<div class="ct unseen" aria-label="Ще не знайдено">?</div>').join('');
+      return `<div class="chbar"><span>${CH[c].name}</span><b>${got}/${it.length}</b></div><div class="col">${cells}</div>`;
+    };
+    body=`<div class="stabs">${tabs}</div><p id="colInfo">Торкнись предмета, щоб побачити назву.</p>${[2*collS,2*collS+1,10+collS].map(chain).join('')}`;
   }else{
     title='Майстерність';
     body=MAST.map(m=>{
       const r=S.mast[m.k],cost=m.base*2**r,max=r>=MAXR;
-      return '<div class="ms"><h3>'+m.n+'</h3><p>'+m.d+'</p><div class="rank">'+Array.from({length:MAXR},(_,i)=>'<b class="'+(i<r?'on':'')+'"></b>').join('')+'<span>&nbsp;Бонус: '+r*m.step+'%</span></div><button type="button" class="buy" data-m="'+m.k+'"'+(max||S.coins<cost?' disabled':'')+'>'+(max?'Максимум':'Покращити · '+cost+' <i class="coin"></i>')+'</button></div>';
-    }).join('')+'<button type="button" class="rst'+(confirmReset?' sure':'')+'" id="rst">'+(confirmReset?'Точно? Увесь прогрес зникне':'Почати спочатку')+'</button>';
+      return `<div class="ms"><h3>${m.n}</h3><p>${m.d}</p><div class="rank">${Array.from({length:MAXR},(_,i)=>`<b class="${i<r?'on':''}"></b>`).join('')}<span>&nbsp;Бонус: ${r*m.step}%</span></div><button type="button" class="buy" data-m="${m.k}"${max||S.coins<cost?' disabled':''}>${max?'Максимум':`Покращити · ${cost} <i class="coin"></i>`}</button></div>`;
+    }).join('')+`<button type="button" class="${cls('rst',confirmReset&&'sure')}" id="rst">${confirmReset?'Точно? Увесь прогрес зникне':'Почати спочатку'}</button>`;
   }
-  $('sheet').innerHTML='<div class="sh"><h2>'+title+'</h2><button type="button" class="x" id="closeX">Закрити</button></div>'+body;
+  $('sheet').innerHTML=`<div class="sh"><h2>${title}</h2><button type="button" class="x" id="closeX">Закрити</button></div>${body}`;
 }
 
 /* ---------- події ---------- */
