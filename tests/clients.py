@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 f=sys.argv[1];res=[]
 def ok(n,c):res.append(bool(c));print(('PASS ' if c else 'FAIL ')+n)
 NAMES=['Дарина','Оксана','Єва','Мар’яна','Наталка','Злата','Олеся','Уляна']
-AFF={'Дарина':3,'Оксана':1,'Єва':0,'Мар’яна':2,'Наталка':4,'Злата':0,'Олеся':2,'Уляна':1}
+AFF={'Дарина':5,'Оксана':1,'Єва':0,'Мар’яна':2,'Наталка':4,'Злата':0,'Олеся':2,'Уляна':1}
 def tt():
     import datetime;return datetime.date.today().isoformat()
 def base(**kw):
@@ -28,23 +28,23 @@ with sync_playwright() as p:
     ok('legacy/unknown name falls back to letter',pg.locator('.ord .av').first.inner_text().strip()=='Я' and pg.locator('.ord .av.face').count()==1)
     ok('unknown names are escaped',pg.locator('.ord .nm b').count()==0 and '<b onmouseover=1>' in pg.locator('.ord .nm').nth(1).inner_text() and errs==[]);pg.context.close()
     # 3. нові замовлення використовують лише відомі імена і мають уподобання
-    s=base(coins=100000,ser=5)
+    s=base(coins=100000,ser=6)
     pg,errs=mk(b,s)
     cnt=collections.Counter();first=collections.defaultdict(collections.Counter)
     for i in range(160):
         pg.locator('.swap:not([disabled])').nth(i%3).click();pg.wait_for_timeout(15)
         for o in st(pg)['orders']:
-            cnt[o['name']]+=1;first[o['name']][o['need'][0]['c']//2]+=1
+            cnt[o['name']]+=1;first[o['name']][o['need'][0]['c']//2 if o['need'][0]['c']<10 else 5]+=1
     ok('orders use the roster names only',set(cnt)<=set(NAMES+['Дарина','Оксана','Єва']))
     ok('every client appears',all(cnt[n]>=15 for n in NAMES))
     fav_share={n:sum(1 for k,v in first[n].items() if k==AFF[n] for _ in range(v))/max(1,sum(first[n].values())) for n in NAMES}
     # перша позиція в need відсортована за c, тому дивимось «чи є улюблена серія серед потрібних»
     pg.context.close()
     pg,errs=mk(b,s);has=collections.Counter();tot=collections.Counter()
-    for i in range(160):
+    for i in range(420):
         pg.locator('.swap:not([disabled])').nth(i%3).click();pg.wait_for_timeout(15)
         for o in st(pg)['orders']:
-            tot[o['name']]+=1;has[o['name']]+=any(n['c']//2==AFF[o['name']] for n in o['need'])
+            tot[o['name']]+=1;has[o['name']]+=any((n['c']//2 if n['c']<10 else 5)==AFF[o['name']] for n in o['need'])
     good=[n for n in NAMES if has[n]/tot[n]>=.5]
     ok('clients favour their own series (>=50%% of orders; got %s)'%{n:round(has[n]/tot[n],2) for n in NAMES},len(good)==8)
     pg.context.close()

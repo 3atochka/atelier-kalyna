@@ -3,8 +3,8 @@ const $=id=>document.getElementById(id);
 const N=6,SIZE=42,KEY='atelier-kalyna-v3';
 
 /* ---------- дані: серії, ланцюжки, предмети ---------- */
-const SER=['Краса','Мода','Дарунки','Кав’ярня','Море'];
-const SERAT=[0,0,0,6,14];
+const SER=['Краса','Мода','Дарунки','Кав’ярня','Море','Книги'];
+const SERAT=[0,0,0,6,14,22];
 const SIDE=0.22; /* шанс, що зі скрині випаде додатковий (другий) предмет серії */
 const CH=[
  {name:'Макіяж',col:'#f28fa9',items:['Спонж','Пензлик','Туш','Помада','Пудреничка','Палетка','Косметичка']},
@@ -21,12 +21,18 @@ const CH=[
  {name:'Скриня моди',col:'#a898f5',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
  {name:'Скриня дарунків',col:'#f1c45c',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
  {name:'Скриня кав’ярні',col:'#c1865a',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
- {name:'Скриня моря',col:'#4fa9ff',gen:1,items:['Шкатулка','Скриня','Велика скриня']}
+ {name:'Скриня моря',col:'#4fa9ff',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
+ {name:'Книги',col:'#2fa59a',items:['Закладка','Зошит','Підручник','Роман','Старовинна книга','Бібліотека']},
+ {name:'Канцелярія',col:'#2fa59a',items:['Скріпка','Олівець','Ручка','Чорнильниця','Настільна лампа','Письмовий стіл']},
+ {name:'Скриня книг',col:'#2fa59a',gen:1,items:['Шкатулка','Скриня','Велика скриня']}
 ];
 const LEN=c=>CH[c].items.length;
-const serOf=c=>c<10?c>>1:c-10;
-const SC=[0,1,2,3,4].map(k=>CH[10+k].col);
-const isGen=x=>x&&x.c>=10;
+/* Серія k: дві ланцюжки SERC[k] і скриня GEN[k]. Перші п’ять серій лежать підряд, шоста дописана в кінець, щоб старі збереження не змінювали сенсу. */
+const SERC=[[0,1],[2,3],[4,5],[6,7],[8,9],[15,16]],GEN=[10,11,12,13,14,17];
+const SO=[];SERC.forEach((p,k)=>{p.forEach(c=>{SO[c]=k});SO[GEN[k]]=k});
+const serOf=c=>SO[c];
+const SC=GEN.map(c=>CH[c].col);
+const isGen=x=>!!x&&!!CH[x.c]&&!!CH[x.c].gen;
 
 const {EMB,CROWN}=KalynaIcons,IC=KalynaIcons.build(SC),icon=(c,l)=>IC[c][l-1];
 const P=KalynaPeople,FX=KalynaFX,GOLD=['#f3c13f','#ffe9a8','#ffffff'];
@@ -93,14 +99,14 @@ function makeOrder(){
   const n=1+(d>=3&&Math.random()<.5?1:0)+(d>=12&&Math.random()<.4?1:0);
   const fav=P.has(name)?P.get(name).aff:-1; /* кожна клієнтка охочіше замовляє свою серію, якщо вона вже відкрита */
   const need=[];
-  for(let i=0;i<n;i++){const k=i===0&&fav>=0&&fav<S.ser&&Math.random()<.6?fav:rnd(S.ser),c=2*k+(Math.random()<0.3?1:0),top=Math.min(LEN(c),maxL),lo=Math.max(1,top-2);need.push({c,l:lo+rnd(top-lo+1)})}
+  for(let i=0;i<n;i++){const k=i===0&&fav>=0&&fav<S.ser&&Math.random()<.6?fav:rnd(S.ser),c=SERC[k][Math.random()<0.3?1:0],top=Math.min(LEN(c),maxL),lo=Math.max(1,top-2);need.push({c,l:lo+rnd(top-lo+1)})}
   need.sort((a,b)=>a.c-b.c||a.l-b.l);
   return {name,need};
 }
 function unlockSeries(){
   if(S.ser>=SER.length||S.served<SERAT[S.ser])return '';
   for(let i=SIZE-1;i>=0;i--)if(!S.grid[i]){
-    S.grid[i]={c:10+S.ser,l:1};pop.add(i);mark(S.grid[i]);
+    S.grid[i]={c:GEN[S.ser],l:1};pop.add(i);mark(S.grid[i]);
     const n=SER[S.ser];S.ser++;return 'Нова серія: '+n+'. Скриня вже на вітрині.';
   }
   return '';
@@ -245,14 +251,14 @@ function claimQuest(i){
 
 /* ---------- дії на вітрині ---------- */
 function spawnFrom(i){
-  const g=S.grid[i],s=g.c-10,l=g.l,r0=Math.floor(i/N),c0=i%N;
+  const g=S.grid[i],s=serOf(g.c),l=g.l,r0=Math.floor(i/N),c0=i%N;
   const empty=[];S.grid.forEach((x,j)=>{if(!x)empty.push({j,d:Math.abs(Math.floor(j/N)-r0)+Math.abs(j%N-c0)+Math.random()*.9})});
   if(!empty.length){say('Вітрина повна. Обʼєднай або продай щось.');FX.play('no');render();return}
   empty.sort((a,b)=>a.d-b.d);
   const n=(empty.length>1&&Math.random()<(l-1)*.12+S.mast.twin*.05)?2:1;
   let fresh2=null;
   for(let k=0;k<n;k++){
-    const p=empty[k].j,c=2*s+(Math.random()<SIDE?1:0),lv=Math.random()<(l-1)*.1+S.mast.lucky*.06?2:1;
+    const p=empty[k].j,c=SERC[s][Math.random()<SIDE?1:0],lv=Math.random()<(l-1)*.1+S.mast.lucky*.06?2:1;
     S.grid[p]={c,l:lv};pop.add(p);fxq.push({i:p,cols:[SC[s],'#ffffff'],n:5});if(mark(S.grid[p]))fresh2=S.grid[p];
   }
   S.stats.spawn+=n;progress('spawn',n);FX.play('spawn');
@@ -375,13 +381,13 @@ function renderSheet(){
       }).join('');
     }else{
     title=`Колекція · ${Object.keys(S.seen).length} з ${total}`;
-    const tabs=SER.map((n,i)=>`<button type="button" class="${cls('stab',i===collS&&'on',i>=S.ser&&'lk')}" data-ser="${i}"><div class="ico">${itemHTML(2*i,4)}</div><span>${n}</span></button>`).join('');
+    const tabs=SER.map((n,i)=>`<button type="button" class="${cls('stab',i===collS&&'on',i>=S.ser&&'lk')}" data-ser="${i}"><div class="ico">${itemHTML(SERC[i][0],4)}</div><span>${n}</span></button>`).join('');
     const chain=c=>{
       const it=CH[c].items,got=it.filter((_,li)=>found(c,li+1)).length;
       const cells=it.map((name,li)=>found(c,li+1)?`<button type="button" class="ct" data-n="${c}-${li+1}" aria-label="${name}"><div>${itemHTML(c,li+1)}</div></button>`:'<div class="ct unseen" aria-label="Ще не знайдено">?</div>').join('');
       return `<div class="chbar"><span>${CH[c].name}</span><b>${got}/${it.length}</b></div><div class="col">${cells}</div>`;
     };
-    body=cseg+`<div class="stabs">${tabs}</div><p id="colInfo">Торкнись предмета, щоб побачити назву.</p>${[2*collS,2*collS+1,10+collS].map(chain).join('')}`;
+    body=cseg+`<div class="stabs">${tabs}</div><p id="colInfo">Торкнись предмета, щоб побачити назву.</p>${[...SERC[collS],GEN[collS]].map(chain).join('')}`;
     }
   }else if(tab==='daily'){
     ensureDay();title='Завдання дня';
@@ -419,7 +425,7 @@ function repair(s){
   s.coins=num(s.coins,0);s.served=num(s.served,0);s.chapSeen=num(s.chapSeen,0);
   s.ser=Math.min(SER.length,Math.max(3,Number.isInteger(s.ser)?s.ser:3));
   s.mast={lucky:Math.min(MAXR,num(s.mast&&s.mast.lucky,0)),twin:Math.min(MAXR,num(s.mast&&s.mast.twin,0))};
-  s.orders=s.orders.filter(o=>o&&typeof o.name==='string'&&o.name.length>0&&Array.isArray(o.need)&&o.need.length>0&&o.need.every(n=>it(n)&&n.c<2*s.ser))
+  s.orders=s.orders.filter(o=>o&&typeof o.name==='string'&&o.name.length>0&&Array.isArray(o.need)&&o.need.length>0&&o.need.every(n=>it(n)&&!CH[n.c].gen&&serOf(n.c)<s.ser))
     .slice(0,3).map(o=>({name:o.name.slice(0,24),need:o.need.map(n=>({c:n.c,l:n.l}))}));
   const sn={};if(s.seen&&typeof s.seen==='object')Object.keys(s.seen).forEach(k=>{const m=/^(\d+)-(\d+)$/.exec(k);if(m&&it({c:+m[1],l:+m[2]}))sn[k]=1});
   s.seen=sn;

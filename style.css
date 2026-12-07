@@ -101,7 +101,7 @@ h1 small{display:block;font:500 12px/1.2 var(--body);letter-spacing:.04em;color:
 .ch h3{margin:0 0 5px;font:italic 600 21px/1.1 var(--display)}
 .ch p{margin:0;color:#4a4740;max-width:62ch}
 .lock{color:var(--mute);margin:0}
-.stabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.stabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
 .stab.lk{opacity:.5}
 .stab.lk.on{opacity:1}
 .stab span{white-space:nowrap;font-size:11px}
