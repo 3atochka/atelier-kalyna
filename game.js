@@ -29,6 +29,8 @@ const SC=[0,1,2,3,4].map(k=>CH[10+k].col);
 const isGen=x=>x&&x.c>=10;
 
 const {EMB,CROWN}=KalynaIcons,IC=KalynaIcons.build(SC),icon=(c,l)=>IC[c][l-1];
+const FX=KalynaFX,GOLD=['#f3c13f','#ffe9a8','#ffffff'];
+const fxq=[]; /* спалахи, що чекають на відмальовування поля */
 
 const NAMES=['Дарина','Оксана','Єва','Мар’яна','Наталка','Злата','Олеся','Уляна','Христина','Іванна','Ярина'];
 const CHAP=[0,3,8,15,25,40,60];
@@ -47,7 +49,7 @@ const MAST=[
 ];
 const MAXR=5;
 
-let S,sel=null,drag=null,ghost=null,tab=null,collS=0,msg='',msgT=null,confirmReset=false;
+let S,sel=null,drag=null,ghost=null,tab=null,collS=0,msg='',msgT=null,confirmReset=false,pendImp=null,setNote='';
 const pop=new Set();
 const rnd=n=>Math.floor(Math.random()*n);
 const sellVal=l=>Math.max(1,2**(l-2));
@@ -119,45 +121,48 @@ function serve(oi){
   const nc=CHAP.filter(t=>t<=S.served).length,ns=unlockSeries(),newCh=nc>S.chap;
   S.chap=Math.max(S.chap,nc);
   if(ns)say(ns);else if(newCh)say('Відкрилась нова глава історії.');else say('Замовлення виконано: +'+r+' монет.');
+  FX.play('serve');fxq.push({id:'coins',cols:GOLD,n:12});
   save();render();
 }
-function swapOrder(oi){if(S.coins<5)return;S.coins-=5;S.orders[oi]=makeOrder();save();render()}
+function swapOrder(oi){if(S.coins<5)return;S.coins-=5;S.orders[oi]=makeOrder();FX.play('coin');save();render()}
 
 /* ---------- дії на вітрині ---------- */
 function spawnFrom(i){
   const g=S.grid[i],s=g.c-10,l=g.l,r0=Math.floor(i/N),c0=i%N;
   const empty=[];S.grid.forEach((x,j)=>{if(!x)empty.push({j,d:Math.abs(Math.floor(j/N)-r0)+Math.abs(j%N-c0)+Math.random()*.9})});
-  if(!empty.length){say('Вітрина повна. Обʼєднай або продай щось.');render();return}
+  if(!empty.length){say('Вітрина повна. Обʼєднай або продай щось.');FX.play('no');render();return}
   empty.sort((a,b)=>a.d-b.d);
   const n=(empty.length>1&&Math.random()<(l-1)*.12+S.mast.twin*.05)?2:1;
   let fresh2=null;
   for(let k=0;k<n;k++){
     const p=empty[k].j,c=2*s+(Math.random()<SIDE?1:0),lv=Math.random()<(l-1)*.1+S.mast.lucky*.06?2:1;
-    S.grid[p]={c,l:lv};pop.add(p);if(mark(S.grid[p]))fresh2=S.grid[p];
+    S.grid[p]={c,l:lv};pop.add(p);fxq.push({i:p,cols:[SC[s],'#ffffff'],n:5});if(mark(S.grid[p]))fresh2=S.grid[p];
   }
+  FX.play('spawn');
   if(fresh2)say('Нова знахідка: '+nm(fresh2.c,fresh2.l)+'.');
   save();render();
 }
 function act(from,to){
   if(from===to)return;
   const a=S.grid[from],b=S.grid[to];if(!a)return;
-  if(!b){S.grid[to]=a;S.grid[from]=null;pop.add(to)}
+  if(!b){S.grid[to]=a;S.grid[from]=null;pop.add(to);FX.play('drop')}
   else if(canMerge(a,b)){
-    const r={c:a.c,l:a.l+1};S.grid[to]=r;S.grid[from]=null;pop.add(to);
+    const r={c:a.c,l:a.l+1},top=r.l===LEN(r.c),col=SC[serOf(r.c)];S.grid[to]=r;S.grid[from]=null;pop.add(to);
+    fxq.push({i:to,cols:top?GOLD.concat(col):[col,'#ffffff',GOLD[0]],n:top?20:6+r.l,big:top});FX.play('merge',r.l,top);
     if(mark(r))say('Нова знахідка: '+nm(r.c,r.l)+'.');
-  }else{S.grid[from]=b;S.grid[to]=a;pop.add(to);pop.add(from)}
+  }else{S.grid[from]=b;S.grid[to]=a;pop.add(to);pop.add(from);FX.play('drop')}
   save();
 }
 function sellAt(i){
   const x=S.grid[i];if(!x)return;
-  if(isGen(x)){say('Скриню не можна продати: з неї виходять предмети.');return}
+  if(isGen(x)){say('Скриню не можна продати: з неї виходять предмети.');FX.play('no');return}
   const v=sellVal(x.l);S.coins+=v;S.grid[i]=null;sel=null;
-  say('Продано: '+nm(x.c,x.l)+' (+'+v+').');save();
+  say('Продано: '+nm(x.c,x.l)+' (+'+v+').');FX.play('coin');save();
 }
 function tap(i){
   const x=S.grid[i],a=sel!=null?S.grid[sel]:null;
   if(isGen(x)&&!canMerge(a,x)){sel=null;spawnFrom(i);return}
-  if(sel==null){if(x)sel=i}
+  if(sel==null){if(x){sel=i;FX.play('tick')}}
   else if(sel===i){sel=null}
   else if(!a){sel=x?i:null}
   else if(!x||canMerge(a,x)){act(sel,i);sel=null}
@@ -214,13 +219,14 @@ function renderSell(){
   $('sellTxt').textContent=a&&!isGen(a)?`Продати +${sellVal(a.l)}`:'Продати';
 }
 function renderBar(){$('dot').hidden=!(S.chap>S.chapSeen)}
-function render(){renderHeader();renderOrders();renderBoard();renderStatus();renderSell();renderBar();if(tab)renderSheet()}
+function render(){renderHeader();renderOrders();renderBoard();renderStatus();renderSell();renderBar();if(tab)renderSheet();
+  while(fxq.length){const f=fxq.shift(),el=f.id?$(f.id):board.children[f.i];if(el)FX.burst(el.getBoundingClientRect(),f.cols,f.n,f.big)}}
 function say(t){msg=t;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},3200);renderStatus()}
 
 /* ---------- панелі ---------- */
 function openSheet(t){tab=t;confirmReset=false;document.body.classList.add('sheet-open');renderSheet();$('sheet').scrollTop=0;
   if(t==='story'){S.chapSeen=S.chap;save();renderBar()}}
-function closeSheet(){tab=null;confirmReset=false;document.body.classList.remove('sheet-open')}
+function closeSheet(){tab=null;confirmReset=false;pendImp=null;setNote='';document.body.classList.remove('sheet-open')}
 function renderSheet(){
   let title,body;
   if(tab==='story'){
@@ -237,6 +243,15 @@ function renderSheet(){
       return `<div class="chbar"><span>${CH[c].name}</span><b>${got}/${it.length}</b></div><div class="col">${cells}</div>`;
     };
     body=`<div class="stabs">${tabs}</div><p id="colInfo">Торкнись предмета, щоб побачити назву.</p>${[2*collS,2*collS+1,10+collS].map(chain).join('')}`;
+  }else if(tab==='set'){
+    title='Налаштування';
+    const tg=(k,t)=>`<button type="button" class="${cls('tg',FX.get(k)&&'on')}" data-o="${k}" aria-pressed="${FX.get(k)}">${t}: ${FX.get(k)?'увімкнено':'вимкнено'}</button>`;
+    body=`<div class="ms"><h3>Звук і вібрація</h3><div class="tgs">${tg('snd','Звук')}${FX.canVib()?tg('vib','Вібрація'):''}</div></div>`
+      +`<div class="ms"><h3>Резервна копія</h3><p>Прогрес живе у браузері цього пристрою і зникне, якщо очистити дані сайту. Збережи копію у файл, щоб її можна було відновити.</p>`
+      +`<button type="button" class="buy" id="exp">Зберегти копію</button><button type="button" class="buy" id="imp">Відновити з файлу…</button><input type="file" id="impf" accept=".json,application/json" hidden>`
+      +(setNote?`<p class="note" role="status">${setNote}</p>`:'')
+      +(pendImp?`<p>У файлі: клієнтів ${pendImp.served}, монет ${pendImp.coins}. Зараз у грі: клієнтів ${S.served}, монет ${S.coins}. Замінити поточний прогрес?</p><button type="button" class="buy" id="impok">Так, замінити</button><button type="button" class="rst" id="impno">Скасувати</button>`:'')
+      +`</div>`;
   }else{
     title='Майстерність';
     body=MAST.map(m=>{
@@ -247,6 +262,39 @@ function renderSheet(){
   $('sheet').innerHTML=`<div class="sh"><h2>${title}</h2><button type="button" class="x" id="closeX">Закрити</button></div>${body}`;
 }
 
+/* ---------- резервна копія ---------- */
+function sane(s){
+  if(!valid(s))return false;
+  const it=x=>x&&Number.isInteger(x.c)&&x.c>=0&&x.c<CH.length&&Number.isInteger(x.l)&&x.l>=1&&x.l<=LEN(x.c);
+  return s.grid.every(x=>x===null||it(x))&&s.orders.every(o=>o&&Array.isArray(o.need)&&o.need.length>0&&o.need.every(it))
+    &&Number.isFinite(s.coins)&&s.coins>=0&&Number.isFinite(s.served)&&s.served>=0
+    &&['lucky','twin'].every(k=>Number.isInteger(s.mast[k])&&s.mast[k]>=0&&s.mast[k]<=MAXR);
+}
+async function exportSave(){
+  flush();
+  const name='kalyna-'+new Date().toISOString().slice(0,10)+'.json';
+  const file=new File([JSON.stringify({app:'atelier-kalyna',saved:new Date().toISOString(),state:S})],name,{type:'application/json'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'Ательє Калина: копія'});
+      setNote='Копію збережено.';renderSheet();return;
+    }
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  setNote='Копію збережено у файл '+name+'.';renderSheet();
+}
+function readSave(f){
+  pendImp=null;
+  if(!f)return;
+  if(f.size>1e6){setNote='Файл завеликий для копії гри.';renderSheet();return}
+  f.text().then(t=>{
+    let d;try{d=JSON.parse(t);if(d&&d.state)d=d.state}catch(e){d=null}
+    if(sane(d)){pendImp=d;setNote=''}else setNote='Це не схоже на копію гри: файл не прочитано, прогрес не змінено.';
+    renderSheet();
+  }).catch(()=>{setNote='Не вдалося прочитати файл.';renderSheet()});
+}
+
 /* ---------- події ---------- */
 $('orders').addEventListener('click',e=>{
   const s=e.target.closest('.serve'),w=e.target.closest('.swap');
@@ -255,13 +303,23 @@ $('orders').addEventListener('click',e=>{
 $('sell').addEventListener('click',()=>{if(sel!=null&&S.grid[sel]){sellAt(sel);render()}else say('Обери предмет або перетягни його сюди.')});
 document.querySelector('.bar').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)openSheet(b.dataset.t)});
 $('back').addEventListener('click',closeSheet);
+$('gear').addEventListener('click',()=>{pendImp=null;setNote='';openSheet('set')});
+$('sheet').addEventListener('change',e=>{if(e.target.id==='impf'){readSave(e.target.files[0]);e.target.value=''}});
+window.addEventListener('pointerdown',()=>FX.unlock(),{passive:true});
 $('sheet').addEventListener('click',e=>{
   if(e.target.closest('#closeX'))return closeSheet();
+  const og=e.target.closest('[data-o]');
+  if(og){FX.set(og.dataset.o,!FX.get(og.dataset.o));FX.play('tick');renderSheet();return}
+  if(e.target.closest('#exp'))return exportSave();
+  if(e.target.closest('#imp')){$('impf').click();return}
+  if(e.target.closest('#impno')){pendImp=null;setNote='';renderSheet();return}
+  if(e.target.closest('#impok')){
+    const d=pendImp;pendImp=null;setNote='';start(d);flush();sel=null;closeSheet();render();say('Прогрес відновлено з копії.');return}
   const sr=e.target.closest('[data-ser]');
   if(sr){collS=+sr.dataset.ser;renderSheet();return}
   const m=e.target.closest('[data-m]');
   if(m){const d=MAST.find(x=>x.k===m.dataset.m),r=S.mast[d.k],cost=d.base*2**r;
-    if(r<MAXR&&S.coins>=cost){S.coins-=cost;S.mast[d.k]++;save();render()}return}
+    if(r<MAXR&&S.coins>=cost){S.coins-=cost;S.mast[d.k]++;FX.play('coin');save();render()}return}
   const n=e.target.closest('[data-n]');
   if(n){const [c,l]=n.dataset.n.split('-').map(Number);$('colInfo').textContent=nm(c,l)+', рівень '+l+' з '+LEN(c)+'.';return}
   if(e.target.closest('#rst')){

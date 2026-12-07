@@ -127,3 +127,11 @@ h1 small{display:block;font:500 12px/1.2 var(--body);letter-spacing:.04em;color:
 .buy:disabled{border-color:var(--line);color:var(--mute);cursor:default}
 .rst{margin-top:6px;width:100%;height:40px;border-radius:10px;border:1.5px dashed var(--line);background:transparent;color:var(--mute);cursor:pointer}
 .rst.sure{border-color:var(--rose);color:var(--rose)}
+
+/* налаштування: перемикачі, нотатка, резервна копія */
+.upd svg{display:block;margin:auto}
+.tgs{display:grid;gap:8px}
+.tg{height:40px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--mute);font:600 14px var(--body);cursor:pointer}
+.tg.on{border-color:var(--gold);color:var(--chalk);background:rgba(243,193,63,.14)}
+.ms .buy+.buy,.ms .buy+input+.note,.ms .note+p{margin-top:4px}
+.note{color:#4a4740;font-weight:500}
