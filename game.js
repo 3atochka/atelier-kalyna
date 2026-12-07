@@ -251,7 +251,7 @@ function renderSheet(){
       +`<button type="button" class="buy" id="exp">Зберегти копію</button><button type="button" class="buy" id="imp">Відновити з файлу…</button><input type="file" id="impf" accept=".json,application/json" hidden>`
       +(setNote?`<p class="note" role="status">${setNote}</p>`:'')
       +(pendImp?`<p>У файлі: клієнтів ${pendImp.served}, монет ${pendImp.coins}. Зараз у грі: клієнтів ${S.served}, монет ${S.coins}. Замінити поточний прогрес?</p><button type="button" class="buy" id="impok">Так, замінити</button><button type="button" class="rst" id="impno">Скасувати</button>`:'')
-      +`</div>`;
+      +`</div><p class="ver">Версія гри: ${window.BUILD||'локальна'}</p>`;
   }else{
     title='Майстерність';
     body=MAST.map(m=>{
