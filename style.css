@@ -217,3 +217,13 @@ h1,h1 small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stars i{width:11px;height:11px;background:var(--line);-webkit-mask:var(--star) center/contain no-repeat;mask:var(--star) center/contain no-repeat}
 .stars i.on{background:#e0a41a}
 :root{--star:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3 7 7.500.6-5.700 4.900 1.800 7.300L12 17.800 5.400 21.800l1.800-7.300L1.500 9.600 9 9z'/%3E%3C/svg%3E")}
+
+/* декор ательє */
+.room{display:block;width:100%;height:auto;border-radius:14px;border:1.5px solid var(--line);margin-bottom:10px;background:#efe6d2}
+.hbonus{margin:0 0 10px;color:#4a4740}
+.hbonus b{color:var(--gold)}
+.hrow{display:grid;gap:6px;padding:10px 12px;margin-bottom:8px;border:1.5px solid var(--line);border-radius:14px}
+.hi{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.hi b{font:italic 600 20px/1.1 var(--display)}
+.hi small{color:var(--mute);font-size:12.5px;text-align:right}
+.hrow .buy{height:38px}

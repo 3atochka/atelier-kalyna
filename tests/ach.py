@@ -60,7 +60,7 @@ with sync_playwright() as p:
     ok('message mentions the achievement',pg.locator('#st').inner_text().find('Майстер обʼєднань')>=0 or 'Досягнення' in pg.locator('#st').inner_text())
     ok('dot appears',pg.locator('#dotC').is_visible());pg.context.close()
     # 4. корона: лише кінцевий рівень ланцюжка, не скрині
-    s=base(grid=[{'c':1,'l':4},{'c':1,'l':4},{'c':10,'l':2},{'c':10,'l':2}]+[None]*38,stats=stats(),ach={**MAXED,'crown':0},achSeen={**MAXED,'crown':0})
+    s=base(grid=[{'c':1,'l':4},{'c':1,'l':4},{'c':10,'l':1},{'c':10,'l':1}]+[None]*38,stats=stats(),ach={**MAXED,'crown':0},achSeen={**MAXED,'crown':0})
     pg,errs=mk(b,s)
     cells(pg).nth(2).click();cells(pg).nth(3).click();pg.wait_for_timeout(150)
     ok('chests do not merge or crown (taps spawn)',st(pg)['stats']['crown']==0 and st(pg)['stats']['merge']==0 and st(pg)['stats']['spawn']==2)

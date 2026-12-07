@@ -85,7 +85,7 @@ with sync_playwright() as p:
       window.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,clientX:q.left+80,clientY:q.top+80,pointerId:5}))}""")
     ok('right-click does not drag',pg.locator('.ghost').count()==0);pg.context.close()
     # 8. подвійний швидкий тап по «Здати» не видає нагороду двічі
-    s=json.loads(json.dumps(GOOD));s['grid'][2]={'c':0,'l':2};s['coins']=0
+    s=json.loads(json.dumps(GOOD));s['grid'][1]=None;s['grid'][2]={'c':0,'l':2};s['coins']=0  # без запасних предметів: інакше нове випадкове замовлення могло б законно здатися другим тапом
     pg,errs=mk(b,state=s);btn=pg.locator('.ord').first.locator('.serve')
     if btn.is_enabled():
         btn.dblclick();pg.wait_for_timeout(200)
