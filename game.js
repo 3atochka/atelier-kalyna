@@ -343,6 +343,7 @@ board.addEventListener('keydown',e=>{
 });
 function startGhost(){
   const cell=board.children[drag.i],r=cell.getBoundingClientRect();
+  dropBox={sell:$('sell').getBoundingClientRect(),cells:[...board.children].map(c=>{const q=c.getBoundingClientRect();return {cx:q.left+q.width/2,cy:q.top+q.height/2,w:q.width}})};
   ghost=document.createElement('div');ghost.className='ghost';
   ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';
   ghost.innerHTML=cell.innerHTML.replace(' pop','');
@@ -351,7 +352,25 @@ function startGhost(){
   const dx=S.grid[drag.i];
   if(dx&&!isGen(dx))[...board.children].forEach((c,j)=>{const y=S.grid[j];if(y&&isGen(y)&&serOf(y.c)===serOf(dx.c)){const t=c.querySelector('.item');if(t)t.classList.add('hint')}});
 }
-function clearOver(){document.querySelectorAll('.over').forEach(n=>n.classList.remove('over'))}
+function clearOver(){document.querySelectorAll('.over').forEach(n=>n.classList.remove('over','mg'))}
+/* Куди впаде предмет: рахуємо від центру «привида» (він висить на 18 px вище пальця), а не від самого пальця.
+   Береться найближча клітинка в межах 0.75 її ширини, тож проміжки між клітинками не заважають;
+   клітинка, з якою предмет зіллється, «притягує» трохи сильніше. */
+const GHOST_UP=18;
+let dropBox=null;
+function dropAt(x,y,from){
+  const gx=x,gy=y-GHOST_UP,sr=dropBox.sell,m=14,a=S.grid[from];
+  const inSell=(px,py)=>px>=sr.left-m&&px<=sr.right+m&&py>=sr.top-m&&py<=sr.bottom+m;
+  if(inSell(x,y)||inSell(gx,gy))return {sell:1};
+  let best=null,bd=1e9;
+  dropBox.cells.forEach((r,j)=>{
+    let d=Math.hypot(gx-r.cx,gy-r.cy);
+    if(d>r.w*.75)return;
+    if(j!==from&&canMerge(a,S.grid[j]))d*=.7;
+    if(d<bd){bd=d;best=j}
+  });
+  return best==null?null:{cell:best};
+}
 function endDrag(){if(ghost){ghost.remove();ghost=null}clearOver()}
 window.addEventListener('pointermove',e=>{
   if(!drag)return;
@@ -360,20 +379,19 @@ window.addEventListener('pointermove',e=>{
     if(!S.grid[drag.i]){drag=null;return}
     drag.on=true;startGhost();
   }
-  ghost.style.left=e.clientX+'px';ghost.style.top=(e.clientY-18)+'px';
+  ghost.style.left=e.clientX+'px';ghost.style.top=(e.clientY-GHOST_UP)+'px';
   clearOver();
-  const t=document.elementFromPoint(e.clientX,e.clientY);
-  const c=t&&t.closest('.cell');
-  if(c&&+c.dataset.i!==drag.i)c.classList.add('over');else if(t&&t.closest('#sell'))$('sell').classList.add('over');
+  const t=dropAt(e.clientX,e.clientY,drag.i);
+  if(t&&t.sell)$('sell').classList.add('over');
+  else if(t&&t.cell!=null&&t.cell!==drag.i){const c=board.children[t.cell];c.classList.add('over');if(canMerge(S.grid[drag.i],S.grid[t.cell]))c.classList.add('mg')}
 });
 window.addEventListener('pointerup',e=>{
   if(!drag)return;
   const d=drag;drag=null;
   if(!d.on){tap(d.i);return}
-  const t=document.elementFromPoint(e.clientX,e.clientY);
+  const t=dropAt(e.clientX,e.clientY,d.i);
   endDrag();
-  const c=t&&t.closest('.cell');
-  if(c)act(d.i,+c.dataset.i);else if(t&&t.closest('#sell'))sellAt(d.i);
+  if(t&&t.sell)sellAt(d.i);else if(t&&t.cell!=null)act(d.i,t.cell);
   sel=null;render();
 });
 window.addEventListener('pointercancel',()=>{if(!drag)return;const on=drag.on;drag=null;if(on){endDrag();render()}});
