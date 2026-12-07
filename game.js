@@ -172,6 +172,7 @@ function tap(i){
 
 /* ---------- відмальовування ---------- */
 const cls=(...a)=>a.filter(Boolean).join(' ');
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function itemHTML(c,l,extra){
   const n=LEN(c),max=l===n,gen=CH[c].gen,k=serOf(c);
   return `<div class="${cls('item',max&&'max',gen&&'chest',extra)}" style="--c:${SC[k]};--p:${14+Math.round(26*l/n)}">${gen?'':`<i class="sb">${EMB[k]}</i>`}${icon(c,l)}<i class="pips">${'<b></b>'.repeat(l)}</i>${max?CROWN:''}${gen?'<i class="tapb">+</i>':''}</div>`;
@@ -191,8 +192,8 @@ function renderOrders(){
   $('orders').innerHTML=list.map(({o,oi})=>{
     const u={},ready=canServe(o),vip=o.vip;
     const chips=o.need.map(n=>{const k=key(n);u[k]=(u[k]||0)+1;return chip(n,(h[k]||0)>=u[k])}).join('');
-    const bg=vip?'#f3c13f':`hsl(${hue(o.name)} 55% 72%)`;
-    return `<div class="${cls('ord',ready&&'ready',vip&&'vip')}"><div class="who"><span class="av" style="background:${bg}">${vip?'★':o.name[0]}</span><span class="nm">${o.name}</span><span class="rw">+${vip?vipReward(o):reward(o)}<i class="coin"></i></span></div><div class="needs">${chips}</div><div class="oa"><button type="button" class="serve" data-o="${oi}"${ready?'':' disabled'}>${vip?'Продати':ready?'Здати':'Бракує'}</button>${vip?'':`<button type="button" class="swap" data-s="${oi}" aria-label="Замінити замовлення за 5 монет"${S.coins>=5?'':' disabled'}>↻ 5</button>`}</div></div>`;
+    const bg=vip?'#f3c13f':`hsl(${hue(String(o.name))} 55% 72%)`;
+    return `<div class="${cls('ord',ready&&'ready',vip&&'vip')}"><div class="who"><span class="av" style="background:${bg}">${vip?'★':esc([...o.name][0]||'?')}</span><span class="nm">${esc(o.name)}</span><span class="rw">+${vip?vipReward(o):reward(o)}<i class="coin"></i></span></div><div class="needs">${chips}</div><div class="oa"><button type="button" class="serve" data-o="${oi}"${ready?'':' disabled'}>${vip?'Продати':ready?'Здати':'Бракує'}</button>${vip?'':`<button type="button" class="swap" data-s="${oi}" aria-label="Замінити замовлення за 5 монет"${S.coins>=5?'':' disabled'}>↻ 5</button>`}</div></div>`;
   }).join('');
 }
 function renderBoard(){
@@ -262,11 +263,27 @@ function renderSheet(){
   $('sheet').innerHTML=`<div class="sh"><h2>${title}</h2><button type="button" class="x" id="closeX">Закрити</button></div>${body}`;
 }
 
+/* Лагодить збереження, яке пройшло перевірку форми, але має дивні значення (інакше гра могла б назавжди зависнути на ньому). */
+function repair(s){
+  const it=x=>x&&Number.isInteger(x.c)&&x.c>=0&&x.c<CH.length&&Number.isInteger(x.l)&&x.l>=1&&x.l<=LEN(x.c);
+  const num=(v,d)=>Number.isFinite(v)&&v>=0?Math.floor(v):d;
+  s.grid=s.grid.map(x=>it(x)?{c:x.c,l:x.l}:null);
+  s.coins=num(s.coins,0);s.served=num(s.served,0);s.chapSeen=num(s.chapSeen,0);
+  s.ser=Math.min(SER.length,Math.max(3,Number.isInteger(s.ser)?s.ser:3));
+  s.mast={lucky:Math.min(MAXR,num(s.mast&&s.mast.lucky,0)),twin:Math.min(MAXR,num(s.mast&&s.mast.twin,0))};
+  s.orders=s.orders.filter(o=>o&&typeof o.name==='string'&&o.name.length>0&&Array.isArray(o.need)&&o.need.length>0&&o.need.every(n=>it(n)&&n.c<2*s.ser))
+    .slice(0,3).map(o=>({name:o.name.slice(0,24),need:o.need.map(n=>({c:n.c,l:n.l}))}));
+  const sn={};if(s.seen&&typeof s.seen==='object')Object.keys(s.seen).forEach(k=>{const m=/^(\d+)-(\d+)$/.exec(k);if(m&&it({c:+m[1],l:+m[2]}))sn[k]=1});
+  s.seen=sn;
+}
+
 /* ---------- резервна копія ---------- */
 function sane(s){
   if(!valid(s))return false;
   const it=x=>x&&Number.isInteger(x.c)&&x.c>=0&&x.c<CH.length&&Number.isInteger(x.l)&&x.l>=1&&x.l<=LEN(x.c);
   return s.grid.every(x=>x===null||it(x))&&s.orders.every(o=>o&&Array.isArray(o.need)&&o.need.length>0&&o.need.every(it))
+    &&s.orders.length<=3&&s.orders.every(o=>typeof o.name==='string'&&o.name.length>0&&o.name.length<=24)
+    &&Number.isInteger(s.ser)&&s.ser>=3&&s.ser<=SER.length
     &&Number.isFinite(s.coins)&&s.coins>=0&&Number.isFinite(s.served)&&s.served>=0
     &&['lucky','twin'].every(k=>Number.isInteger(s.mast[k])&&s.mast[k]>=0&&s.mast[k]<=MAXR);
 }
@@ -331,9 +348,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tab)closeSheet()});
 
 const board=$('board');
 board.addEventListener('pointerdown',e=>{
-  if(e.button!==0)return;
+  if(e.button!==0||drag)return; /* один жест за раз: другий палець ігноруємо */
   const cell=e.target.closest('.cell');if(!cell)return;
-  drag={i:+cell.dataset.i,x:e.clientX,y:e.clientY,on:false};
+  drag={i:+cell.dataset.i,x:e.clientX,y:e.clientY,on:false,id:e.pointerId};
 });
 board.addEventListener('keydown',e=>{
   if(e.key!=='Enter'&&e.key!==' ')return;
@@ -373,7 +390,7 @@ function dropAt(x,y,from){
 }
 function endDrag(){if(ghost){ghost.remove();ghost=null}clearOver()}
 window.addEventListener('pointermove',e=>{
-  if(!drag)return;
+  if(!drag||e.pointerId!==drag.id)return;
   if(!drag.on){
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
     if(!S.grid[drag.i]){drag=null;return}
@@ -386,7 +403,7 @@ window.addEventListener('pointermove',e=>{
   else if(t&&t.cell!=null&&t.cell!==drag.i){const c=board.children[t.cell];c.classList.add('over');if(canMerge(S.grid[drag.i],S.grid[t.cell]))c.classList.add('mg')}
 });
 window.addEventListener('pointerup',e=>{
-  if(!drag)return;
+  if(!drag||e.pointerId!==drag.id)return;
   const d=drag;drag=null;
   if(!d.on){tap(d.i);return}
   const t=dropAt(e.clientX,e.clientY,d.i);
@@ -394,7 +411,10 @@ window.addEventListener('pointerup',e=>{
   if(t&&t.sell)sellAt(d.i);else if(t&&t.cell!=null)act(d.i,t.cell);
   sel=null;render();
 });
-window.addEventListener('pointercancel',()=>{if(!drag)return;const on=drag.on;drag=null;if(on){endDrag();render()}});
+function abortDrag(){if(!drag)return;const on=drag.on;drag=null;if(on){endDrag();render()}}
+window.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)abortDrag()});
+window.addEventListener('blur',abortDrag);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)abortDrag()});
 
 /* без масштабування жестами і з фіксацією портретної орієнтації (де система дозволяє) */
 ['gesturestart','gesturechange','gestureend','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
@@ -414,7 +434,7 @@ $('upd').addEventListener('click',async()=>{
 /* ---------- старт ---------- */
 function start(d){
   S=valid(d)?d:(load()||fresh());
-  S.seen=S.seen||{};S.chapSeen=S.chapSeen||0;S.ser=S.ser||3;
+  repair(S);
   S.chap=CHAP.filter(t=>t<=S.served).length;
   S.grid.forEach(x=>x&&mark(x));
   unlockSeries();
