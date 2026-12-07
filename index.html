@@ -393,7 +393,12 @@ function fresh(){
   return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0};
 }
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&s.grid.length===SIZE&&Array.isArray(s.orders)&&s.mast;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+/* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
+let saveT=null;
+function flush(){clearTimeout(saveT);saveT=null;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){clearTimeout(saveT);saveT=setTimeout(flush,400)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)flush()});
+window.addEventListener('pagehide',()=>{if(saveT)flush()});
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));return valid(s)?s:null}catch(e){return null}}
 const key=x=>x.c+'-'+x.l;
 const tally=a=>{const m={};a.forEach(x=>{const k=key(x);m[k]=(m[k]||0)+1});return m};
