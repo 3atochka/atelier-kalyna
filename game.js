@@ -69,7 +69,14 @@ function fresh(){
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&s.grid.length===SIZE&&Array.isArray(s.orders)&&s.mast;
 /* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
 let saveT=null;
-function flush(){clearTimeout(saveT);saveT=null;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function flush(){clearTimeout(saveT);saveT=null;S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+/* Друга вкладка чи встановлений застосунок могли зберегти новіший прогрес: підхоплюємо його, щоб старий стан у пам’яті його не затер. */
+function adoptNewer(raw){
+  if(saveT)return; /* власні незбережені зміни важливіші за чужі */
+  let n;try{n=JSON.parse(raw!==undefined?raw:localStorage.getItem(KEY))}catch(e){return}
+  if(!valid(n)||!((n.t||0)>(S.t||0)))return;
+  abortDrag();S=n;repair(S);ensureDay();sel=null;render();
+}
 function save(){clearTimeout(saveT);saveT=setTimeout(flush,400)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)flush()});
 window.addEventListener('pagehide',()=>{if(saveT)flush()});
@@ -386,7 +393,7 @@ $('back').addEventListener('click',closeSheet);
 $('gear').addEventListener('click',()=>{pendImp=null;setNote='';openSheet('set')});
 $('dly').addEventListener('click',()=>openSheet('daily'));
 /* повернулись до гри наступного дня: оновлюємо завдання */
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&ensureDay()){save();render()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!S)return;adoptNewer();if(ensureDay()){save();render()}});
 $('sheet').addEventListener('change',e=>{if(e.target.id==='impf'){readSave(e.target.files[0]);e.target.value=''}});
 window.addEventListener('pointerdown',()=>FX.unlock(),{passive:true});
 $('sheet').addEventListener('click',e=>{
@@ -482,6 +489,7 @@ window.addEventListener('pointerup',e=>{
 function abortDrag(){if(!drag)return;const on=drag.on;drag=null;if(on){endDrag();render()}}
 window.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)abortDrag()});
 window.addEventListener('blur',abortDrag);
+window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)adoptNewer(e.newValue)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)abortDrag()});
 
 /* без масштабування жестами і з фіксацією портретної орієнтації (де система дозволяє) */
