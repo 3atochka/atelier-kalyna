@@ -32,7 +32,7 @@ with sync_playwright() as p:
     A.locator('#board .cell').nth(20).click();A.wait_for_timeout(700);B.wait_for_timeout(300)
     ok('other tab updates live (storage event)',items(B)==items(A))
     # скидання в одній вкладці підхоплює інша
-    A.click('[data-t=mast]');A.click('#rst');A.click('#rst');A.wait_for_timeout(700);B.wait_for_timeout(300)
+    A.click('#gear');A.click('#rst');A.click('#rst');A.wait_for_timeout(700);B.wait_for_timeout(300)
     ok('reset in one tab is picked up by the other',B.locator('#coins').inner_text()=='0' and items(B)==items(A))
     ok('no errors',errs==[])
     b.close()

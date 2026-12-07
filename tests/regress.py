@@ -99,7 +99,9 @@ with sync_playwright() as p:
     # persistence
     c0=st()['coins'];reload();ok('persistence',st()['coins']==c0 and pg.inner_text('#coins')==str(c0))
     # reset
-    pg.click('[data-t=mast]');pg.wait_for_timeout(200);pg.click('#rst');pg.click('#rst');pg.wait_for_timeout(200)
+    pg.click('[data-t=mast]');pg.wait_for_timeout(200);ok('reset button is not in mastery',pg.locator('#rst').count()==0);pg.click('#closeX');pg.wait_for_timeout(100)
+    pg.click('#gear');pg.wait_for_timeout(200);ok('reset button lives in settings',pg.locator('#rst').count()==1 and 'заново' in pg.locator('#rst').inner_text())
+    pg.click('#rst');ok('first tap asks for confirmation and keeps progress',pg.locator('#rst.sure').count()==1 and st()['served']>0);pg.click('#rst');pg.wait_for_timeout(200)
     s=st();ok('reset',s['coins']==0 and s['served']==0)
     # landscape overlay
     pg.set_viewport_size({'width':860,'height':400});pg.wait_for_timeout(100)

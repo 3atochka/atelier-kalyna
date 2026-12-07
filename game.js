@@ -406,13 +406,14 @@ function renderSheet(){
       +`<button type="button" class="buy" id="exp">Зберегти копію</button><button type="button" class="buy" id="imp">Відновити з файлу…</button><input type="file" id="impf" accept=".json,application/json" hidden>`
       +(setNote?`<p class="note" role="status">${setNote}</p>`:'')
       +(pendImp?`<p>У файлі: клієнтів ${pendImp.served}, монет ${pendImp.coins}. Зараз у грі: клієнтів ${S.served}, монет ${S.coins}. Замінити поточний прогрес?</p><button type="button" class="buy" id="impok">Так, замінити</button><button type="button" class="rst" id="impno">Скасувати</button>`:'')
-      +`</div><p class="ver">Версія гри: ${window.BUILD||'локальна'}</p>`;
+      +`</div><div class="ms"><h3>Нова гра</h3><p>Почати все спочатку: монети, предмети, досягнення й відкриті серії зникнуть. Спершу збережи копію, якщо хочеш мати можливість повернутись.</p>`
+      +`<button type="button" class="${cls('rst',confirmReset&&'sure')}" id="rst">${confirmReset?'Точно? Увесь прогрес зникне':'Почати гру заново'}</button></div><p class="ver">Версія гри: ${window.BUILD||'локальна'}</p>`;
   }else{
     title='Майстерність';
     body=MAST.map(m=>{
       const r=S.mast[m.k],cost=m.base*2**r,max=r>=MAXR;
       return `<div class="ms"><h3>${m.n}</h3><p>${m.d}</p><div class="rank">${Array.from({length:MAXR},(_,i)=>`<b class="${i<r?'on':''}"></b>`).join('')}<span>&nbsp;Бонус: ${r*m.step}%</span></div><button type="button" class="buy" data-m="${m.k}"${max||S.coins<cost?' disabled':''}>${max?'Максимум':`Покращити · ${cost} <i class="coin"></i>`}</button></div>`;
-    }).join('')+`<button type="button" class="${cls('rst',confirmReset&&'sure')}" id="rst">${confirmReset?'Точно? Увесь прогрес зникне':'Почати спочатку'}</button>`;
+    }).join('');
   }
   $('sheet').innerHTML=`<div class="sh"><h2>${title}</h2><button type="button" class="x" id="closeX">Закрити</button></div>${body}`;
 }
