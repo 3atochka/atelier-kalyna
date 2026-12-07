@@ -64,7 +64,7 @@ function fresh(){
   const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
   [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
   g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
-  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''}};
 }
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&s.grid.length===SIZE&&Array.isArray(s.orders)&&s.mast;
 /* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
@@ -121,10 +121,59 @@ function serve(oi){
   const nc=CHAP.filter(t=>t<=S.served).length,ns=unlockSeries(),newCh=nc>S.chap;
   S.chap=Math.max(S.chap,nc);
   if(ns)say(ns);else if(newCh)say('Відкрилась нова глава історії.');else say('Замовлення виконано: +'+r+' монет.');
-  FX.play('serve');fxq.push({id:'coins',cols:GOLD,n:12});
+  FX.play('serve');fxq.push({id:'coins',cols:GOLD,n:12});progress('serve',1);
   save();render();
 }
 function swapOrder(oi){if(S.coins<5)return;S.coins-=5;S.orders[oi]=makeOrder();FX.play('coin');save();render()}
+
+/* ---------- щоденні завдання та бонус за вхід ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const dayBefore=t=>{const [y,m,d]=t.split('-').map(Number),x=new Date(y,m-1,d);x.setDate(x.getDate()-1);return ymd(x)};
+const BONUS=[10,15,20,25,30,40,60]; /* нагорода за вхід залежить від серії днів поспіль */
+const QT={ /* тип: підпис, ціль і нагорода від рівня прогресу (tier 0..3) */
+  merge:{t:'Обʼєднай предмети',n:t=>10+4*t,r:t=>18+6*t},
+  serve:{t:'Обслужи клієнтів',n:t=>2+t,r:t=>25+10*t},
+  spawn:{t:'Дістань предмети зі скринь',n:t=>12+4*t,r:t=>15+5*t},
+  big:{t:'Створи предмет 4 рівня або вище',n:t=>1+t,r:t=>22+8*t}
+};
+const ALL_BONUS=30;
+const dni=n=>n%10===1&&n%100!==11?'день':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?'дні':'днів';
+function makeQuests(){
+  const tier=Math.min(3,Math.floor(S.served/10)),pool=Object.keys(QT);
+  const out=[];while(out.length<3){const t=pool.splice(rnd(pool.length),1)[0];out.push({t,n:QT[t].n(tier),p:0,r:QT[t].r(tier),c:0})}
+  return out;
+}
+/* новий день: нові завдання (виклик безпечний будь-коли) */
+function ensureDay(){
+  const t=today();
+  if(S.daily&&S.daily.d===t)return false;
+  S.daily={d:t,bonus:0,all:0,q:makeQuests()};return true;
+}
+function progress(type,n){
+  ensureDay();
+  const q=S.daily.q.find(x=>x.t===type);
+  if(!q||q.p>=q.n)return;
+  q.p=Math.min(q.n,q.p+n);
+  if(q.p>=q.n){FX.play('coin');say('Завдання дня виконано: забери нагороду.')}
+}
+const streakNow=()=>{const t=today();return S.streak.last===t||S.streak.last===dayBefore(t)?S.streak.n:0};
+const loginNext=()=>{const t=today();return S.streak.last===t?S.streak.n:streakNow()+1};
+const loginAmount=()=>BONUS[Math.min(loginNext(),BONUS.length)-1];
+const dailyReady=()=>!!S.daily&&(!S.daily.bonus||S.daily.q.some(q=>q.p>=q.n&&!q.c));
+function claimLogin(){
+  ensureDay();if(S.daily.bonus)return;
+  const a=loginAmount();S.streak={n:loginNext(),last:today()};S.daily.bonus=1;S.coins+=a;
+  FX.play('coin');fxq.push({id:'coins',cols:GOLD,n:10});say('Бонус за вхід: +'+a+' монет.');save();render();
+}
+function claimQuest(i){
+  ensureDay();const q=S.daily.q[i];if(!q||q.c||q.p<q.n)return;
+  q.c=1;S.coins+=q.r;let extra=0;
+  if(!S.daily.all&&S.daily.q.every(x=>x.c)){S.daily.all=1;extra=ALL_BONUS;S.coins+=extra}
+  FX.play('serve');fxq.push({id:'coins',cols:GOLD,n:12});
+  say('Нагорода: +'+(q.r+extra)+' монет'+(extra?' (разом із бонусом за всі три)':'')+'.');save();render();
+}
 
 /* ---------- дії на вітрині ---------- */
 function spawnFrom(i){
@@ -138,7 +187,7 @@ function spawnFrom(i){
     const p=empty[k].j,c=2*s+(Math.random()<SIDE?1:0),lv=Math.random()<(l-1)*.1+S.mast.lucky*.06?2:1;
     S.grid[p]={c,l:lv};pop.add(p);fxq.push({i:p,cols:[SC[s],'#ffffff'],n:5});if(mark(S.grid[p]))fresh2=S.grid[p];
   }
-  FX.play('spawn');
+  progress('spawn',n);FX.play('spawn');
   if(fresh2)say('Нова знахідка: '+nm(fresh2.c,fresh2.l)+'.');
   save();render();
 }
@@ -149,6 +198,7 @@ function act(from,to){
   else if(canMerge(a,b)){
     const r={c:a.c,l:a.l+1},top=r.l===LEN(r.c),col=SC[serOf(r.c)];S.grid[to]=r;S.grid[from]=null;pop.add(to);
     fxq.push({i:to,cols:top?GOLD.concat(col):[col,'#ffffff',GOLD[0]],n:top?20:6+r.l,big:top});FX.play('merge',r.l,top);
+    progress('merge',1);if(r.l>=4)progress('big',1);
     if(mark(r))say('Нова знахідка: '+nm(r.c,r.l)+'.');
   }else{S.grid[from]=b;S.grid[to]=a;pop.add(to);pop.add(from);FX.play('drop')}
   save();
@@ -219,7 +269,7 @@ function renderSell(){
   const a=sel!=null?S.grid[sel]:null;
   $('sellTxt').textContent=a&&!isGen(a)?`Продати +${sellVal(a.l)}`:'Продати';
 }
-function renderBar(){$('dot').hidden=!(S.chap>S.chapSeen)}
+function renderBar(){$('dot').hidden=!(S.chap>S.chapSeen);$('dlyDot').hidden=!dailyReady()}
 function render(){renderHeader();renderOrders();renderBoard();renderStatus();renderSell();renderBar();if(tab)renderSheet();
   while(fxq.length){const f=fxq.shift(),el=f.id?$(f.id):board.children[f.i];if(el)FX.burst(el.getBoundingClientRect(),f.cols,f.n,f.big)}}
 function say(t){msg=t;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},3200);renderStatus()}
@@ -244,6 +294,15 @@ function renderSheet(){
       return `<div class="chbar"><span>${CH[c].name}</span><b>${got}/${it.length}</b></div><div class="col">${cells}</div>`;
     };
     body=`<div class="stabs">${tabs}</div><p id="colInfo">Торкнись предмета, щоб побачити назву.</p>${[2*collS,2*collS+1,10+collS].map(chain).join('')}`;
+  }else if(tab==='daily'){
+    ensureDay();title='Завдання дня';
+    const d=S.daily,st=streakNow(),nx=loginNext();
+    const week=BONUS.map((a,i)=>`<span class="${cls('wd',i<(d.bonus?nx:st)&&'on',!d.bonus&&i===nx-1&&'cur')}"><b>${a}</b></span>`).join('');
+    body=`<div class="ms"><h3>Бонус за вхід</h3><p>${st||d.bonus?`Серія: ${d.bonus?nx:st} ${dni(d.bonus?nx:st)}${d.bonus?' поспіль':'. Не перерви її'}.`:'Заходь щодня, і нагорода зростатиме.'}</p><div class="week">${week}</div>`
+      +`<button type="button" class="buy" data-d="login"${d.bonus?' disabled':''}>${d.bonus?'Сьогодні вже отримано':'Забрати +'+loginAmount()}<i class="coin"></i></button></div>`
+      +d.q.map((q,i)=>`<div class="ms"><h3>${QT[q.t].t}</h3><div class="qbar" role="progressbar" aria-valuemin="0" aria-valuemax="${q.n}" aria-valuenow="${q.p}"><i style="width:${Math.round(100*q.p/q.n)}%"></i><span>${q.p} з ${q.n}</span></div>`
+        +`<button type="button" class="buy" data-d="${i}"${q.c||q.p<q.n?' disabled':''}>${q.c?'Забрано':q.p<q.n?'Нагорода +'+q.r:'Забрати +'+q.r}<i class="coin"></i></button></div>`).join('')
+      +`<p class="note">${d.all?'Усі три завдання виконано: бонус отримано.':`Усі три завдання: ще +${ALL_BONUS} монет. `}Нові завдання зʼявляться завтра.</p>`;
   }else if(tab==='set'){
     title='Налаштування';
     const tg=(k,t)=>`<button type="button" class="${cls('tg',FX.get(k)&&'on')}" data-o="${k}" aria-pressed="${FX.get(k)}">${t}: ${FX.get(k)?'увімкнено':'вимкнено'}</button>`;
@@ -275,6 +334,10 @@ function repair(s){
     .slice(0,3).map(o=>({name:o.name.slice(0,24),need:o.need.map(n=>({c:n.c,l:n.l}))}));
   const sn={};if(s.seen&&typeof s.seen==='object')Object.keys(s.seen).forEach(k=>{const m=/^(\d+)-(\d+)$/.exec(k);if(m&&it({c:+m[1],l:+m[2]}))sn[k]=1});
   s.seen=sn;
+  const dd=s.daily,okq=q=>q&&QT[q.t]&&Number.isInteger(q.n)&&q.n>0&&q.n<=999&&Number.isInteger(q.p)&&q.p>=0&&Number.isInteger(q.r)&&q.r>=0&&q.r<=9999;
+  s.daily=dd&&typeof dd.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(dd.d)&&Array.isArray(dd.q)&&dd.q.length===3&&dd.q.every(okq)&&new Set(dd.q.map(q=>q.t)).size===3
+    ?{d:dd.d,bonus:dd.bonus?1:0,all:dd.all?1:0,q:dd.q.map(q=>({t:q.t,n:q.n,p:Math.min(q.p,q.n),r:q.r,c:q.c?1:0}))}:null;
+  const sk=s.streak;s.streak=sk&&Number.isInteger(sk.n)&&sk.n>=0&&sk.n<=9999&&typeof sk.last==='string'&&/^(\d{4}-\d\d-\d\d)?$/.test(sk.last)?{n:sk.n,last:sk.last}:{n:0,last:''};
 }
 
 /* ---------- резервна копія ---------- */
@@ -321,12 +384,17 @@ $('sell').addEventListener('click',()=>{if(sel!=null&&S.grid[sel]){sellAt(sel);r
 document.querySelector('.bar').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)openSheet(b.dataset.t)});
 $('back').addEventListener('click',closeSheet);
 $('gear').addEventListener('click',()=>{pendImp=null;setNote='';openSheet('set')});
+$('dly').addEventListener('click',()=>openSheet('daily'));
+/* повернулись до гри наступного дня: оновлюємо завдання */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&ensureDay()){save();render()}});
 $('sheet').addEventListener('change',e=>{if(e.target.id==='impf'){readSave(e.target.files[0]);e.target.value=''}});
 window.addEventListener('pointerdown',()=>FX.unlock(),{passive:true});
 $('sheet').addEventListener('click',e=>{
   if(e.target.closest('#closeX'))return closeSheet();
   const og=e.target.closest('[data-o]');
   if(og){FX.set(og.dataset.o,!FX.get(og.dataset.o));FX.play('tick');renderSheet();return}
+  const dc=e.target.closest('[data-d]');
+  if(dc){if(dc.dataset.d==='login')claimLogin();else claimQuest(+dc.dataset.d);return}
   if(e.target.closest('#exp'))return exportSave();
   if(e.target.closest('#imp')){$('impf').click();return}
   if(e.target.closest('#impno')){pendImp=null;setNote='';renderSheet();return}
@@ -341,7 +409,7 @@ $('sheet').addEventListener('click',e=>{
   if(n){const [c,l]=n.dataset.n.split('-').map(Number);$('colInfo').textContent=nm(c,l)+', рівень '+l+' з '+LEN(c)+'.';return}
   if(e.target.closest('#rst')){
     if(!confirmReset){confirmReset=true;renderSheet();return}
-    S=fresh();S.orders.push(makeOrder(),makeOrder(),makeOrder());S.grid.forEach(x=>x&&mark(x));sel=null;save();closeSheet();render();
+    S=fresh();ensureDay();S.orders.push(makeOrder(),makeOrder(),makeOrder());S.grid.forEach(x=>x&&mark(x));sel=null;save();closeSheet();render();
   }
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tab)closeSheet()});
@@ -421,7 +489,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)abortDrag()
 try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch(e){}
 
 /* TEMP-UPDATE: скидає кеш офлайн-версії і завантажує свіжу гру (прогрес не чіпає) */
-if(/github\.io$/.test(location.hostname))$('upd').hidden=false;
+if(/github\.io$/.test(location.hostname)){$('upd').hidden=false;document.body.classList.add('hasupd')}
 $('upd').addEventListener('click',async()=>{
   say('Оновлюю…');
   try{
@@ -435,6 +503,7 @@ $('upd').addEventListener('click',async()=>{
 function start(d){
   S=valid(d)?d:(load()||fresh());
   repair(S);
+  if(ensureDay())save(); /* завдання дня й нова гра фіксуються одразу, щоб перезавантаження не міняло їх */
   S.chap=CHAP.filter(t=>t<=S.served).length;
   S.grid.forEach(x=>x&&mark(x));
   unlockSeries();

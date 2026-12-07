@@ -154,3 +154,26 @@ h1 small{display:block;font:500 12px/1.2 var(--body);letter-spacing:.04em;color:
   .stat{margin-top:4px;min-height:32px;font-size:12.5px}
   .bar button{height:42px}
 }
+
+/* щоденні завдання */
+.upd{position:relative}
+.upd .dot{top:2px;right:2px}
+.qbar{position:relative;height:26px;border-radius:9px;background:var(--panel2);overflow:hidden}
+.qbar i{position:absolute;inset:0 auto 0 0;background:#bde9c9;transition:width .3s}
+.qbar span{position:relative;display:block;text-align:center;font:600 13px/26px var(--body)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wd{display:grid;place-items:center;height:30px;border-radius:8px;border:1.5px solid var(--line);color:var(--mute);font:600 12px var(--body)}
+.wd.on{background:#bde9c9;border-color:var(--ok);color:var(--chalk)}
+.wd.cur{border-color:var(--gold);color:var(--chalk)}
+.buy .coin{width:12px;height:12px}
+
+/* шапка: три круглі кнопки та лічильник не мають переносити назву на два рядки */
+.top{gap:8px}
+.top>div:first-child,h1{min-width:0}
+h1{font-size:clamp(20px,6.8vw,32px);white-space:nowrap}
+h1,h1 small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr{gap:6px;flex:none}
+.upd{width:34px;height:34px}
+.pill{padding:5px 11px;gap:6px}
+.hasupd h1{font-size:clamp(17px,5.5vw,30px)}
+.hasupd .hr{gap:5px}

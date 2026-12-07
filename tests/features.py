@@ -1,6 +1,14 @@
 import sys,json
 from playwright.sync_api import sync_playwright
 f=sys.argv[1];res=[]
+# localStorage під file:// іноді губиться при перезавантаженні сторінки, тому цей тест ганяємо через локальний http-сервер
+if not f.startswith('http'):
+    import http.server,threading,os,functools
+    class Q(http.server.SimpleHTTPRequestHandler):
+        def log_message(self,*a):pass
+    srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Q,directory=os.path.dirname(os.path.abspath(f))))
+    threading.Thread(target=srv.serve_forever,daemon=True).start()
+    f='http://127.0.0.1:%d/%s'%(srv.server_address[1],os.path.basename(f))
 def ok(n,c):res.append(bool(c));print(('PASS ' if c else 'FAIL ')+n)
 INIT="""window.__osc=0;const P=(window.AudioContext||window.webkitAudioContext).prototype,o=P.createOscillator;
 P.createOscillator=function(){window.__osc++;return o.apply(this,arguments)};

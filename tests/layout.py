@@ -21,6 +21,9 @@ with sync_playwright() as p:
         if r['bar']['bottom']>h+1 and h>=640:bad.append((tag,'bottom bar cut off',round(r['bar']['bottom']),h))
         if r['board']['bottom']>r['bar']['top']+1:bad.append((tag,'board overlaps bar',round(r['board']['bottom']),round(r['bar']['top'])))
         if r['bodyScroll'] and w<500 and h>=640:bad.append((tag,'page scrolls vertically',r['sh'],h))
+        if w<500:
+            hd=pg.evaluate("()=>{document.getElementById('upd').hidden=false;document.body.classList.add('hasupd');const t=document.querySelector('.top').getBoundingClientRect(),h=document.querySelector('h1');const o={th:t.height,clip:h.scrollWidth>h.clientWidth};document.getElementById('upd').hidden=true;document.body.classList.remove('hasupd');return o}")
+            if w>=360 and (hd['th']>56 or hd['clip']):bad.append((tag,'header cramped with all buttons',hd))
         if r['cellMin']<(29 if h<600 else 40):bad.append((tag,'cells smaller than 44px',round(r['cellMin'],1)))
         # відкрити кожну панель: не виходить за екран, є кнопка закриття у видимій частині
         for t in ['set','story','coll','mast']:
