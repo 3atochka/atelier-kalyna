@@ -1,0 +1,351 @@
+(()=>{
+const $=id=>document.getElementById(id);
+const N=6,SIZE=42,KEY='atelier-kalyna-v3';
+
+/* ---------- дані: серії, ланцюжки, предмети ---------- */
+const SER=['Краса','Мода','Дарунки','Кав’ярня','Море'];
+const SERAT=[0,0,0,6,14];
+const SIDE=0.22; /* шанс, що зі скрині випаде додатковий (другий) предмет серії */
+const CH=[
+ {name:'Макіяж',col:'#f28fa9',items:['Спонж','Пензлик','Туш','Помада','Пудреничка','Палетка','Косметичка']},
+ {name:'Парфуми',col:'#e58be6',items:['Крапля','Флакон','Спрей','Набір','Графин']},
+ {name:'Одяг',col:'#a898f5',items:['Ґудзик','Футболка','Спідниця','Блуза','Сукня','Вечірня сукня','Весільна сукня']},
+ {name:'Аксесуари',col:'#5fd0c8',items:['Окуляри','Шарф','Капелюх','Туфлі','Сумочка','Валіза']},
+ {name:'Коштовності',col:'#f1c45c',items:['Перлина','Сережки','Каблучка','Намисто','Діадема','Корона','Скриня скарбів']},
+ {name:'Квіти',col:'#8fd67a',items:['Насінина','Паросток','Троянда','Букет','Кошик','Квітковий візок']},
+ {name:'Кава',col:'#c1865a',items:['Зерно','Пакет зерна','Паперовий стакан','Чашка','Кавник','Кавомашина']},
+ {name:'Десерти',col:'#ff9f6b',items:['Цукерка','Печиво','Морозиво','Кекс','Тістечко','Торт']},
+ {name:'Мешканці моря',col:'#4fa9ff',items:['Морська зірка','Рибка','Восьминіг','Дельфін','Кит']},
+ {name:'Мушлі',col:'#7fd3f0',items:['Мушля','Равлик','Мушля з перлиною','Корал','Підводний скарб']},
+ {name:'Скриня краси',col:'#f28fa9',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
+ {name:'Скриня моди',col:'#a898f5',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
+ {name:'Скриня дарунків',col:'#f1c45c',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
+ {name:'Скриня кав’ярні',col:'#c1865a',gen:1,items:['Шкатулка','Скриня','Велика скриня']},
+ {name:'Скриня моря',col:'#4fa9ff',gen:1,items:['Шкатулка','Скриня','Велика скриня']}
+];
+const LEN=c=>CH[c].items.length;
+const serOf=c=>c<10?c>>1:c-10;
+const SC=[0,1,2,3,4].map(k=>CH[10+k].col);
+const isGen=x=>x&&x.c>=10;
+
+const {EMB,CROWN}=KalynaIcons,IC=KalynaIcons.build(SC),icon=(c,l)=>IC[c][l-1];
+
+const NAMES=['Дарина','Оксана','Єва','Мар’яна','Наталка','Злата','Олеся','Уляна','Христина','Іванна','Ярина'];
+const CHAP=[0,3,8,15,25,40,60];
+const STORY=[
+ ['Ключ і вивіска','Тітка Ліда залишила Мирославі ключ від ательє, вицвілу вивіску з калиною й коробку нитяних котушок. У приміщенні пахло пилом і лавандою. Перші клієнтки вже чекали під дверима.'],
+ ['Ожила вітрина','Після перших замовлень вітрина ожила. У шухляді під касою Мирослава знайшла тітчин блокнот. На кожній сторінці були ескіз і підпис: «Для тієї, хто приходить по пораду, а не по моду».'],
+ ['Двійник блокнота','Клієнтка Дарина розповіла, що бачила такий самий блокнот у майстерні на іншому кінці міста. Хтось змальовував Лідині ескізи, і навіть підписи там були ті самі.'],
+ ['Слід від голки','Мирослава пішла за цим слідом і знайшла стару майстриню Соломію. Виявилося, що вони з Лідою ще замолоду разом малювали ці ескізи, а потім посварилися через дрібницю й роками не бачилися.'],
+ ['Спільна колекція','Соломія запропонувала зробити колекцію вдвох: Лідині лінії та її власний крій. Ательє вперше за багато років світилося допізна, бо до показу лишалося кілька днів.'],
+ ['Тихий показ','Показ вийшов камерним і теплим. Після останнього виходу Мирослава повісила на дверях нову вивіску: ту саму калину, але вже зі свіжою фарбою.'],
+ ['Нова сторінка','Тепер блокнот лежить на вітрині, відкритий на чистій сторінці. Кожен, хто заходить, може залишити там власний ескіз. Ательє Калина працює далі.']
+];
+const MAST=[
+ {k:'lucky',n:'Щасливий крій',d:'Додатковий шанс, що скриня видасть предмет 2 рівня.',step:6,base:40},
+ {k:'twin',n:'Подвійна нитка',d:'Додатковий шанс, що скриня видасть одразу два предмети.',step:5,base:60}
+];
+const MAXR=5;
+
+let S,sel=null,drag=null,ghost=null,tab=null,collS=0,msg='',msgT=null,confirmReset=false;
+const pop=new Set();
+const rnd=n=>Math.floor(Math.random()*n);
+const sellVal=l=>Math.max(1,2**(l-2));
+const nm=(c,l)=>CH[c].items[l-1];
+const hue=s=>[...s].reduce((a,ch)=>a+ch.charCodeAt(0)*37,0)%360;
+const canMerge=(a,b)=>a&&b&&a.c===b.c&&a.l===b.l&&a.l<LEN(a.c);
+
+/* ---------- стан ---------- */
+function fresh(){
+  const g=Array(SIZE).fill(null);
+  [37,39,41].forEach((p,i)=>{g[p]={c:10+i,l:1}});
+  const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
+  [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
+  g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0};
+}
+const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&s.grid.length===SIZE&&Array.isArray(s.orders)&&s.mast;
+/* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
+let saveT=null;
+function flush(){clearTimeout(saveT);saveT=null;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){clearTimeout(saveT);saveT=setTimeout(flush,400)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)flush()});
+window.addEventListener('pagehide',()=>{if(saveT)flush()});
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));return valid(s)?s:null}catch(e){return null}}
+const key=x=>x.c+'-'+x.l;
+const tally=a=>{const m={};a.forEach(x=>{const k=key(x);m[k]=(m[k]||0)+1});return m};
+function mark(x){const k=key(x);if(S.seen[k])return false;S.seen[k]=1;return true}
+
+/* ---------- замовлення ---------- */
+function makeOrder(){
+  const d=S.served,maxL=Math.min(7,2+Math.floor(d/6));
+  const n=1+(d>=3&&Math.random()<.5?1:0)+(d>=12&&Math.random()<.4?1:0);
+  const need=[];
+  for(let i=0;i<n;i++){const c=2*rnd(S.ser)+(Math.random()<0.3?1:0),top=Math.min(LEN(c),maxL),lo=Math.max(1,top-2);need.push({c,l:lo+rnd(top-lo+1)})}
+  need.sort((a,b)=>a.c-b.c||a.l-b.l);
+  const taken=S.orders.map(o=>o.name);let name;
+  do{name=NAMES[rnd(NAMES.length)]}while(taken.includes(name)&&taken.length<NAMES.length);
+  return {name,need};
+}
+function unlockSeries(){
+  if(S.ser>=SER.length||S.served<SERAT[S.ser])return '';
+  for(let i=SIZE-1;i>=0;i--)if(!S.grid[i]){
+    S.grid[i]={c:10+S.ser,l:1};pop.add(i);mark(S.grid[i]);
+    const n=SER[S.ser];S.ser++;return 'Нова серія: '+n+'. Скриня вже на вітрині.';
+  }
+  return '';
+}
+/* Купець: якщо на вітрині є 3 однакові предмети максимального рівня, приходить особливий клієнт і купує їх */
+function vipOrder(){
+  const m=tally(S.grid.filter(x=>x&&!isGen(x)&&x.l===LEN(x.c)));
+  const ks=Object.keys(m).filter(k=>m[k]>=3).sort((a,b)=>(+b.split('-')[0])-(+a.split('-')[0]));
+  if(!ks.length)return null;
+  const [c,l]=ks[0].split('-').map(Number);
+  return {name:'Купець',vip:1,need:[{c,l},{c,l},{c,l}]};
+}
+const vipReward=o=>Math.round(reward(o)*1.5);
+let lastVip=null;
+const reward=o=>o.need.reduce((a,n)=>a+3*2**(n.l-1),0);
+const have=()=>tally(S.grid.filter(Boolean));
+function canServe(o){
+  const h=have(),u=tally(o.need);
+  return Object.keys(u).every(k=>(h[k]||0)>=u[k]);
+}
+function serve(oi){
+  const vip=oi==='vip',o=vip?vipOrder():S.orders[oi];if(!o||!canServe(o))return;
+  o.need.forEach(n=>{const i=S.grid.findIndex(x=>x&&x.c===n.c&&x.l===n.l);S.grid[i]=null});
+  const r=vip?vipReward(o):reward(o);S.coins+=r;S.served++;if(!vip)S.orders[oi]=makeOrder();
+  if(sel!=null&&!S.grid[sel])sel=null;
+  const nc=CHAP.filter(t=>t<=S.served).length,ns=unlockSeries(),newCh=nc>S.chap;
+  S.chap=Math.max(S.chap,nc);
+  if(ns)say(ns);else if(newCh)say('Відкрилась нова глава історії.');else say('Замовлення виконано: +'+r+' монет.');
+  save();render();
+}
+function swapOrder(oi){if(S.coins<5)return;S.coins-=5;S.orders[oi]=makeOrder();save();render()}
+
+/* ---------- дії на вітрині ---------- */
+function spawnFrom(i){
+  const g=S.grid[i],s=g.c-10,l=g.l,r0=Math.floor(i/N),c0=i%N;
+  const empty=[];S.grid.forEach((x,j)=>{if(!x)empty.push({j,d:Math.abs(Math.floor(j/N)-r0)+Math.abs(j%N-c0)+Math.random()*.9})});
+  if(!empty.length){say('Вітрина повна. Обʼєднай або продай щось.');render();return}
+  empty.sort((a,b)=>a.d-b.d);
+  const n=(empty.length>1&&Math.random()<(l-1)*.12+S.mast.twin*.05)?2:1;
+  let fresh2=null;
+  for(let k=0;k<n;k++){
+    const p=empty[k].j,c=2*s+(Math.random()<SIDE?1:0),lv=Math.random()<(l-1)*.1+S.mast.lucky*.06?2:1;
+    S.grid[p]={c,l:lv};pop.add(p);if(mark(S.grid[p]))fresh2=S.grid[p];
+  }
+  if(fresh2)say('Нова знахідка: '+nm(fresh2.c,fresh2.l)+'.');
+  save();render();
+}
+function act(from,to){
+  if(from===to)return;
+  const a=S.grid[from],b=S.grid[to];if(!a)return;
+  if(!b){S.grid[to]=a;S.grid[from]=null;pop.add(to)}
+  else if(canMerge(a,b)){
+    const r={c:a.c,l:a.l+1};S.grid[to]=r;S.grid[from]=null;pop.add(to);
+    if(mark(r))say('Нова знахідка: '+nm(r.c,r.l)+'.');
+  }else{S.grid[from]=b;S.grid[to]=a;pop.add(to);pop.add(from)}
+  save();
+}
+function sellAt(i){
+  const x=S.grid[i];if(!x)return;
+  if(isGen(x)){say('Скриню не можна продати: з неї виходять предмети.');return}
+  const v=sellVal(x.l);S.coins+=v;S.grid[i]=null;sel=null;
+  say('Продано: '+nm(x.c,x.l)+' (+'+v+').');save();
+}
+function tap(i){
+  const x=S.grid[i],a=sel!=null?S.grid[sel]:null;
+  if(isGen(x)&&!canMerge(a,x)){sel=null;spawnFrom(i);return}
+  if(sel==null){if(x)sel=i}
+  else if(sel===i){sel=null}
+  else if(!a){sel=x?i:null}
+  else if(!x||canMerge(a,x)){act(sel,i);sel=null}
+  else sel=i;
+  render();
+}
+
+/* ---------- відмальовування ---------- */
+const cls=(...a)=>a.filter(Boolean).join(' ');
+function itemHTML(c,l,extra){
+  const n=LEN(c),max=l===n,gen=CH[c].gen,k=serOf(c);
+  return `<div class="${cls('item',max&&'max',gen&&'chest',extra)}" style="--c:${SC[k]};--p:${14+Math.round(26*l/n)}">${gen?'':`<i class="sb">${EMB[k]}</i>`}${icon(c,l)}<i class="pips">${'<b></b>'.repeat(l)}</i>${max?CROWN:''}${gen?'<i class="tapb">+</i>':''}</div>`;
+}
+function renderHeader(){$('served').textContent=`Обслужено клієнтів: ${S.served}`;$('coins').textContent=S.coins}
+function chip(n,ok){
+  const t=`${nm(n.c,n.l)}, рівень ${n.l}`;
+  return `<div class="${cls('mini',ok&&'ok')}" title="${t}" aria-label="${t}${ok?', є на вітрині':''}">${itemHTML(n.c,n.l)}</div>`;
+}
+function renderOrders(){
+  const h=have(),v=vipOrder();
+  const list=S.orders.map((o,oi)=>({o,oi}));
+  if(v)list.unshift({o:v,oi:'vip'});
+  const vk=v?key(v.need[0]):null;
+  if(vk&&vk!==lastVip){lastVip=vk;$('orders').scrollLeft=0;msg=`Прийшов купець: бере 3 × ${nm(v.need[0].c,v.need[0].l)} з бонусом.`;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},3600)}
+  else if(!vk)lastVip=null;
+  $('orders').innerHTML=list.map(({o,oi})=>{
+    const u={},ready=canServe(o),vip=o.vip;
+    const chips=o.need.map(n=>{const k=key(n);u[k]=(u[k]||0)+1;return chip(n,(h[k]||0)>=u[k])}).join('');
+    const bg=vip?'#f3c13f':`hsl(${hue(o.name)} 55% 72%)`;
+    return `<div class="${cls('ord',ready&&'ready',vip&&'vip')}"><div class="who"><span class="av" style="background:${bg}">${vip?'★':o.name[0]}</span><span class="nm">${o.name}</span><span class="rw">+${vip?vipReward(o):reward(o)}<i class="coin"></i></span></div><div class="needs">${chips}</div><div class="oa"><button type="button" class="serve" data-o="${oi}"${ready?'':' disabled'}>${vip?'Продати':ready?'Здати':'Бракує'}</button>${vip?'':`<button type="button" class="swap" data-s="${oi}" aria-label="Замінити замовлення за 5 монет"${S.coins>=5?'':' disabled'}>↻ 5</button>`}</div></div>`;
+  }).join('');
+}
+function renderBoard(){
+  const sx=sel!=null?S.grid[sel]:null,sa=sx&&!isGen(sx)?serOf(sx.c):-1;
+  const vv=vipOrder(),nd=new Set();
+  S.orders.concat(vv?[vv]:[]).forEach(o=>o.need.forEach(n=>nd.add(key(n))));
+  $('board').innerHTML=S.grid.map((x,i)=>{
+    const gen=x&&isGen(x);
+    const inner=x?itemHTML(x.c,x.l,cls(pop.has(i)&&'pop',gen&&serOf(x.c)===sa&&'hint',!gen&&nd.has(key(x))&&'need')):'';
+    const a11y=x?` tabindex="0" role="button" aria-label="${nm(x.c,x.l)}, рівень ${x.l}${gen?'. Торкнись, щоб отримати предмет':''}"`:'';
+    return `<div class="${cls('cell',i===sel&&'sel')}" data-i="${i}"${a11y}>${inner}</div>`;
+  }).join('');
+  pop.clear();
+}
+function renderStatus(){
+  const free=S.grid.filter(x=>!x).length,a=sel!=null?S.grid[sel]:null;
+  const t=msg||(a
+    ?`${nm(a.c,a.l)} · ${SER[serOf(a.c)]}, рівень ${a.l} з ${LEN(a.c)}. ${a.l===LEN(a.c)?'Найвищий рівень: для замовлень або на продаж.':'Торкнись такого самого, щоб обʼєднати.'}`
+    :S.served<3?'Торкнись скрині, щоб отримати предмет. Однакові предмети перетягуй один на одного.':'Торкнись предмета, щоб побачити назву.');
+  $('st').textContent=t;$('free').textContent=`Вільно: ${free}`;
+}
+function renderSell(){
+  const a=sel!=null?S.grid[sel]:null;
+  $('sellTxt').textContent=a&&!isGen(a)?`Продати +${sellVal(a.l)}`:'Продати';
+}
+function renderBar(){$('dot').hidden=!(S.chap>S.chapSeen)}
+function render(){renderHeader();renderOrders();renderBoard();renderStatus();renderSell();renderBar();if(tab)renderSheet()}
+function say(t){msg=t;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},3200);renderStatus()}
+
+/* ---------- панелі ---------- */
+function openSheet(t){tab=t;confirmReset=false;document.body.classList.add('sheet-open');renderSheet();$('sheet').scrollTop=0;
+  if(t==='story'){S.chapSeen=S.chap;save();renderBar()}}
+function closeSheet(){tab=null;confirmReset=false;document.body.classList.remove('sheet-open')}
+function renderSheet(){
+  let title,body;
+  if(tab==='story'){
+    title='Історія';
+    body=STORY.map(([t,d],i)=>i<S.chap?`<article class="ch"><h3>Глава ${i+1}. ${t}</h3><p>${d}</p></article>`
+      :i===S.chap?`<p class="lock">Глава ${i+1} відкриється після ${CHAP[i]} клієнтів. Ще ${CHAP[i]-S.served}.</p>`:'').join('');
+  }else if(tab==='coll'){
+    const total=CH.reduce((a,c)=>a+c.items.length,0),found=(c,l)=>S.seen[key({c,l})];
+    title=`Колекція · ${Object.keys(S.seen).length} з ${total}`;
+    const tabs=SER.map((n,i)=>`<button type="button" class="${cls('stab',i===collS&&'on',i>=S.ser&&'lk')}" data-ser="${i}"><div class="ico">${itemHTML(2*i,4)}</div><span>${n}</span></button>`).join('');
+    const chain=c=>{
+      const it=CH[c].items,got=it.filter((_,li)=>found(c,li+1)).length;
+      const cells=it.map((name,li)=>found(c,li+1)?`<button type="button" class="ct" data-n="${c}-${li+1}" aria-label="${name}"><div>${itemHTML(c,li+1)}</div></button>`:'<div class="ct unseen" aria-label="Ще не знайдено">?</div>').join('');
+      return `<div class="chbar"><span>${CH[c].name}</span><b>${got}/${it.length}</b></div><div class="col">${cells}</div>`;
+    };
+    body=`<div class="stabs">${tabs}</div><p id="colInfo">Торкнись предмета, щоб побачити назву.</p>${[2*collS,2*collS+1,10+collS].map(chain).join('')}`;
+  }else{
+    title='Майстерність';
+    body=MAST.map(m=>{
+      const r=S.mast[m.k],cost=m.base*2**r,max=r>=MAXR;
+      return `<div class="ms"><h3>${m.n}</h3><p>${m.d}</p><div class="rank">${Array.from({length:MAXR},(_,i)=>`<b class="${i<r?'on':''}"></b>`).join('')}<span>&nbsp;Бонус: ${r*m.step}%</span></div><button type="button" class="buy" data-m="${m.k}"${max||S.coins<cost?' disabled':''}>${max?'Максимум':`Покращити · ${cost} <i class="coin"></i>`}</button></div>`;
+    }).join('')+`<button type="button" class="${cls('rst',confirmReset&&'sure')}" id="rst">${confirmReset?'Точно? Увесь прогрес зникне':'Почати спочатку'}</button>`;
+  }
+  $('sheet').innerHTML=`<div class="sh"><h2>${title}</h2><button type="button" class="x" id="closeX">Закрити</button></div>${body}`;
+}
+
+/* ---------- події ---------- */
+$('orders').addEventListener('click',e=>{
+  const s=e.target.closest('.serve'),w=e.target.closest('.swap');
+  if(s&&!s.disabled)serve(s.dataset.o==='vip'?'vip':+s.dataset.o);else if(w&&!w.disabled)swapOrder(+w.dataset.s);
+});
+$('sell').addEventListener('click',()=>{if(sel!=null&&S.grid[sel]){sellAt(sel);render()}else say('Обери предмет або перетягни його сюди.')});
+document.querySelector('.bar').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)openSheet(b.dataset.t)});
+$('back').addEventListener('click',closeSheet);
+$('sheet').addEventListener('click',e=>{
+  if(e.target.closest('#closeX'))return closeSheet();
+  const sr=e.target.closest('[data-ser]');
+  if(sr){collS=+sr.dataset.ser;renderSheet();return}
+  const m=e.target.closest('[data-m]');
+  if(m){const d=MAST.find(x=>x.k===m.dataset.m),r=S.mast[d.k],cost=d.base*2**r;
+    if(r<MAXR&&S.coins>=cost){S.coins-=cost;S.mast[d.k]++;save();render()}return}
+  const n=e.target.closest('[data-n]');
+  if(n){const [c,l]=n.dataset.n.split('-').map(Number);$('colInfo').textContent=nm(c,l)+', рівень '+l+' з '+LEN(c)+'.';return}
+  if(e.target.closest('#rst')){
+    if(!confirmReset){confirmReset=true;renderSheet();return}
+    S=fresh();S.orders.push(makeOrder(),makeOrder(),makeOrder());S.grid.forEach(x=>x&&mark(x));sel=null;save();closeSheet();render();
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tab)closeSheet()});
+
+const board=$('board');
+board.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;
+  const cell=e.target.closest('.cell');if(!cell)return;
+  drag={i:+cell.dataset.i,x:e.clientX,y:e.clientY,on:false};
+});
+board.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  const cell=e.target.closest('.cell');if(!cell)return;
+  e.preventDefault();const i=+cell.dataset.i;tap(i);
+  const c=board.children[i];if(c)c.focus();
+});
+function startGhost(){
+  const cell=board.children[drag.i],r=cell.getBoundingClientRect();
+  ghost=document.createElement('div');ghost.className='ghost';
+  ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';
+  ghost.innerHTML=cell.innerHTML.replace(' pop','');
+  document.body.appendChild(ghost);
+  const it=cell.querySelector('.item');if(it)it.classList.add('lift');
+  const dx=S.grid[drag.i];
+  if(dx&&!isGen(dx))[...board.children].forEach((c,j)=>{const y=S.grid[j];if(y&&isGen(y)&&serOf(y.c)===serOf(dx.c)){const t=c.querySelector('.item');if(t)t.classList.add('hint')}});
+}
+function clearOver(){document.querySelectorAll('.over').forEach(n=>n.classList.remove('over'))}
+function endDrag(){if(ghost){ghost.remove();ghost=null}clearOver()}
+window.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(!drag.on){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
+    if(!S.grid[drag.i]){drag=null;return}
+    drag.on=true;startGhost();
+  }
+  ghost.style.left=e.clientX+'px';ghost.style.top=(e.clientY-18)+'px';
+  clearOver();
+  const t=document.elementFromPoint(e.clientX,e.clientY);
+  const c=t&&t.closest('.cell');
+  if(c&&+c.dataset.i!==drag.i)c.classList.add('over');else if(t&&t.closest('#sell'))$('sell').classList.add('over');
+});
+window.addEventListener('pointerup',e=>{
+  if(!drag)return;
+  const d=drag;drag=null;
+  if(!d.on){tap(d.i);return}
+  const t=document.elementFromPoint(e.clientX,e.clientY);
+  endDrag();
+  const c=t&&t.closest('.cell');
+  if(c)act(d.i,+c.dataset.i);else if(t&&t.closest('#sell'))sellAt(d.i);
+  sel=null;render();
+});
+window.addEventListener('pointercancel',()=>{if(!drag)return;const on=drag.on;drag=null;if(on){endDrag();render()}});
+
+/* без масштабування жестами і з фіксацією портретної орієнтації (де система дозволяє) */
+['gesturestart','gesturechange','gestureend','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch(e){}
+
+/* TEMP-UPDATE: скидає кеш офлайн-версії і завантажує свіжу гру (прогрес не чіпає) */
+if(/github\.io$/.test(location.hostname))$('upd').hidden=false;
+$('upd').addEventListener('click',async()=>{
+  say('Оновлюю…');
+  try{
+    if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}
+    if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}
+  }catch(e){}
+  location.replace(location.pathname+'?u='+Date.now());
+});
+
+/* ---------- старт ---------- */
+function start(d){
+  S=valid(d)?d:(load()||fresh());
+  S.seen=S.seen||{};S.chapSeen=S.chapSeen||0;S.ser=S.ser||3;
+  S.chap=CHAP.filter(t=>t<=S.served).length;
+  S.grid.forEach(x=>x&&mark(x));
+  unlockSeries();
+  while(S.orders.length<3)S.orders.push(makeOrder());
+  render();
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>S);
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+})();
