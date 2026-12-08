@@ -7,7 +7,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Q,directory=os.path.dirname(os.path.abspath(f))))
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 URL='http://127.0.0.1:%d/%s'%(srv.server_address[1],os.path.basename(f))
-K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story']
+K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']
 MAXED={k:3 for k in K}
 HK=['wall','floor','light','plant','art','dummy']
 def base(**kw):

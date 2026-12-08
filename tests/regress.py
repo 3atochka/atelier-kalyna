@@ -15,7 +15,7 @@ with sync_playwright() as p:
         flush();return pg.evaluate(f"JSON.parse(localStorage.getItem('{KEY}'))")
     def setst(f):
         flush();return setst_(f)
-    ACHK=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story']
+    ACHK=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']
     setst_=lambda f:pg.evaluate("f=>{const o=JSON.parse(localStorage.getItem('%s'));(%s)(o);const A={};%s.forEach(k=>A[k]=3);o.ach=A;o.achSeen=A;localStorage.setItem('%s',JSON.stringify(o))}"%(KEY,f,ACHK,KEY))
     def reload():pg.reload();pg.wait_for_timeout(250)
     cells=pg.locator('#board .cell')

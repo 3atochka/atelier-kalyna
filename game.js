@@ -72,7 +72,7 @@ function fresh(){
   const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
   [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
   g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
-  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0};
 }
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&GRIDS.includes(s.grid.length)&&Array.isArray(s.orders)&&s.mast;
 /* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
@@ -148,7 +148,11 @@ const ACH=[
   {k:'streak',n:'Вірність',d:'Заходь у гру кілька днів поспіль.',T:[3,7,14],R:[15,40,100],v:()=>Math.max(S.stats.streak,S.streak.n)},
   {k:'sell',n:'Торговка',d:'Продавай предмети.',T:[10,60,250],R:[5,20,60],v:()=>S.stats.sell},
   {k:'mastery',n:'Розвиток',d:'Прокачуй майстерність.',T:[1,4,10],R:[10,30,100],v:()=>sumOf(S.mast)},
-  {k:'story',n:'Читачка',d:'Відкривай глави історії.',T:[3,5,7],R:[15,40,100],v:()=>S.chap}
+  {k:'story',n:'Читачка',d:'Відкривай глави історії.',T:[3,5,7],R:[15,40,100],v:()=>S.chap},
+  {k:'design',n:'Дизайнерка',d:'Купуй декор для ательє.',T:[1,6,18],R:[10,30,100],v:()=>sumOf(S.home)},
+  {k:'rank',n:'Власниця',d:'Підвищуй ступінь ательє.',T:[1,2,3],R:[25,60,150],v:()=>S.rank|0},
+  {k:'gift',n:'Щедра подруга',d:'Дари подарунки клієнтам.',T:[5,25,80],R:[10,30,100],v:()=>S.stats.gift},
+  {k:'rows',n:'Простір',d:'Відкривай додаткові ряди поля.',T:[1,2],R:[20,60],v:()=>S.grid.length/N-7}
 ];
 const TIERC=['#cfc6b0','#c98a4b','#aab3c0','#f3c13f'];
 const GLY={
@@ -163,7 +167,11 @@ const GLY={
   streak:'<path d="M24 10c2 7 9 9 9 17a9 9 0 01-18 0c0-4 2-6 4-8 0 3 1 4 3 4 0-5-1-8 2-13z"/>',
   sell:'<circle cx="24" cy="24" r="12"/><path d="M24 17v14M20 20c0-3 8-3 8 0s-8 1-8 4 8 3 8 0" fill="none" stroke-width="2.5"/>',
   mastery:'<path d="M24 11l11 12h-7v13H20V23h-7z"/>',
-  story:'<path d="M12 15c4-2 8-2 12 1 4-3 8-3 12-1v19c-4-2-8-2-12 1-4-3-8-3-12-1z"/>'
+  story:'<path d="M12 15c4-2 8-2 12 1 4-3 8-3 12-1v19c-4-2-8-2-12 1-4-3-8-3-12-1z"/>',
+  design:'<path d="M24 11c-7 0-13 5-13 12 0 6 5 8 8 8 3 0 2 3 4 5 8 0 14-6 14-13 0-7-6-12-13-12z" fill="none" stroke-width="2.5"/><circle cx="19" cy="21" r="2.2"/><circle cx="26" cy="18" r="2.2"/><circle cx="32" cy="24" r="2.2"/>',
+  rank:'<path d="M9 23L24 10l15 13z"/><rect x="14" y="23" width="20" height="15"/>',
+  gift:'<rect x="11" y="21" width="26" height="17" rx="2"/><rect x="9" y="16" width="30" height="7" rx="2"/><path d="M24 16c-6-8-12-3-8 0zM24 16c6-8 12-3 8 0z"/>',
+  rows:'<rect x="10" y="10" width="12" height="12" rx="2"/><rect x="26" y="10" width="12" height="12" rx="2"/><rect x="10" y="26" width="12" height="12" rx="2"/><path d="M32 27v10M27 32h10" fill="none" stroke-width="3"/>'
 };
 const achTier=a=>S.ach[a.k]||0;
 const achUnseen=()=>ACH.some(a=>achTier(a)>(S.achSeen[a.k]||0));
@@ -392,13 +400,13 @@ function renderSheet(){
     const cseg=`<div class="seg" role="tablist">${[['it','Предмети'],['ach','Досягнення']].map(([k,t])=>`<button type="button" role="tab" aria-selected="${collMode===k}" class="${cls(collMode===k&&'on')}" data-cm="${k}">${t}${k==='ach'&&collMode!=='ach'&&achUnseen()?'<i class="dot2"></i>':''}</button>`).join('')}</div>`;
     if(collMode==='ach'){
       markAch();
-      const earned=ACH.reduce((a,x)=>a+achTier(x),0);
-      title=`Досягнення · ${earned} з ${ACH.length*3}`;
+      const earned=ACH.reduce((a,x)=>a+achTier(x),0),all=ACH.reduce((a,x)=>a+x.T.length,0);
+      title=`Досягнення · ${earned} з ${all}`;
       body=cseg+ACH.map(a=>{
-        const t=achTier(a),v=a.v(),max=t>=3,nx=a.T[t],pr=max?100:Math.min(100,Math.floor(100*v/nx));
+        const t=achTier(a),v=a.v(),max=t>=a.T.length,nx=a.T[t],pr=max?100:Math.min(100,Math.floor(100*v/nx));
         return `<div class="${cls('ac',achFresh.has(a.k)&&'fresh',max&&'max')}"><div class="ag">${glyph(a,t)}</div><div class="act"><b>${a.n}</b><small>${a.d}</small>`
           +`<div class="apr" role="progressbar" aria-valuemin="0" aria-valuemax="${max?v:nx}" aria-valuenow="${max?v:Math.min(v,nx)}"><i style="width:${pr}%"></i></div>`
-          +`<div class="aft"><span>${max?'Усе зібрано':Math.min(v,nx)+' з '+nx}</span><span class="stars" aria-label="Ступінь ${t} з 3">${[0,1,2].map(i=>`<i class="${i<t?'on':''}"></i>`).join('')}</span><span>${max?'':'+'+a.R[t]}</span></div></div></div>`;
+          +`<div class="aft"><span>${max?'Усе зібрано':Math.min(v,nx)+' з '+nx}</span><span class="stars" aria-label="Ступінь ${t} з ${a.T.length}">${a.T.map((_,i)=>`<i class="${i<t?'on':''}"></i>`).join('')}</span><span>${max?'':'+'+a.R[t]}</span></div></div></div>`;
       }).join('');
     }else{
     title=`Колекція · ${Object.keys(S.seen).length} з ${total}`;
@@ -470,10 +478,10 @@ function repair(s){
   s.daily=dd&&typeof dd.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(dd.d)&&Array.isArray(dd.q)&&dd.q.length===3&&dd.q.every(okq)&&new Set(dd.q.map(q=>q.t)).size===3
     ?{d:dd.d,bonus:dd.bonus?1:0,all:dd.all?1:0,q:dd.q.map(q=>({t:q.t,n:q.n,p:Math.min(q.p,q.n),r:q.r,c:q.c?1:0}))}:null;
   const stt=s.stats&&typeof s.stats==='object'?s.stats:{};
-  s.stats={};['merge','spawn','sell','crown','vip','quest','streak'].forEach(k=>{s.stats[k]=Math.min(num(stt[k],0),999999999)});
+  s.stats={};['merge','spawn','sell','crown','vip','quest','streak','gift'].forEach(k=>{s.stats[k]=Math.min(num(stt[k],0),999999999)});
   const oa=s.ach&&typeof s.ach==='object'?s.ach:{},os=s.achSeen&&typeof s.achSeen==='object'?s.achSeen:{};
   s.ach={};s.achSeen={};
-  ACH.forEach(a=>{const t=Number.isInteger(oa[a.k])?Math.min(3,Math.max(0,oa[a.k])):0,w=Number.isInteger(os[a.k])?Math.min(t,Math.max(0,os[a.k])):0;s.ach[a.k]=t;s.achSeen[a.k]=w});
+  ACH.forEach(a=>{const t=Number.isInteger(oa[a.k])?Math.min(a.T.length,Math.max(0,oa[a.k])):0,w=Number.isInteger(os[a.k])?Math.min(t,Math.max(0,os[a.k])):0;s.ach[a.k]=t;s.achSeen[a.k]=w});
   const hm=s.home&&typeof s.home==='object'?s.home:{};
   s.home={};H.HOME.forEach(x=>{s.home[x.k]=Math.min(3,num(hm[x.k],0))});
   s.rank=Math.min(3,num(s.rank,0));
@@ -551,7 +559,7 @@ $('sheet').addEventListener('click',e=>{
   const gf=e.target.closest('[data-gf]');
   if(gf){const n=gf.dataset.gf;
     if(P.has(n)&&lvl(S.cli[n]||0)<3){const cost=giftCost(n);
-      if(S.coins>=cost){S.coins-=cost;const fr=bumpCli(n);markCli();say(fr||n+': «'+P.gift(n)+'! Дякую, мені дуже приємно.»');FX.play('coin');fxq.push({id:'coins',cols:GOLD,n:8});save();render()}}
+      if(S.coins>=cost){S.coins-=cost;S.stats.gift++;const fr=bumpCli(n);markCli();say(fr||n+': «'+P.gift(n)+'! Дякую, мені дуже приємно.»');FX.play('coin');fxq.push({id:'coins',cols:GOLD,n:8});save();render()}}
     return}
   const rwb=e.target.closest('[data-rw]');
   if(rwb){const rows=S.grid.length/N,rc=ROWC[rows-7];

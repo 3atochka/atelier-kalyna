@@ -2,8 +2,8 @@ import sys,json
 from playwright.sync_api import sync_playwright
 f=sys.argv[1];res=[]
 def ok(n,c):res.append(bool(c));print(('PASS ' if c else 'FAIL ')+n)
-K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story']
-R={'merge':[10,30,100],'spawn':[10,30,100],'serve':[15,40,120],'crown':[15,50,150],'collect':[15,40,100],'friends':[15,40,120],'vip':[20,50,120],'daily':[10,30,100],'streak':[15,40,100],'sell':[5,20,60],'mastery':[10,30,100],'story':[15,40,100]}
+K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']
+R={'merge':[10,30,100],'spawn':[10,30,100],'serve':[15,40,120],'crown':[15,50,150],'collect':[15,40,100],'friends':[15,40,120],'vip':[20,50,120],'daily':[10,30,100],'streak':[15,40,100],'sell':[5,20,60],'mastery':[10,30,100],'story':[15,40,100],'design':[10,30,100],'rank':[25,60,150],'gift':[10,30,100],'rows':[20,60]}
 MAXED={k:3 for k in K}
 def base(**kw):
     s={'v':3,'grid':[None]*42,'ser':5,'coins':0,'served':0,'orders':[{'name':'Дарина','need':[{'c':0,'l':2}]},{'name':'Оксана','need':[{'c':2,'l':2}]},{'name':'Єва','need':[{'c':4,'l':2}]}],'mast':{'lucky':0,'twin':0},'seen':{},'chap':1,'chapSeen':1,'ach':dict(MAXED),'achSeen':dict(MAXED)}
@@ -14,7 +14,7 @@ def mk(b,state,w=393,h=727):
     pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.route('**/fonts.g*/**',lambda r:r.abort());pg.goto('file://'+f);pg.wait_for_timeout(350);return pg,errs
 def st(pg):return json.loads(pg.evaluate("(()=>{window.dispatchEvent(new Event('pagehide'));return localStorage.getItem('atelier-kalyna-v3')})()"))
 def stats(**kw):
-    d={'merge':0,'spawn':0,'sell':0,'crown':0,'vip':0,'quest':0,'streak':0};d.update(kw);return d
+    d={'merge':0,'spawn':0,'sell':0,'crown':0,'vip':0,'quest':0,'streak':0,'gift':0};d.update(kw);return d
 def cells(pg):return pg.locator('#board .cell')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=__import__('os').environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
@@ -24,9 +24,9 @@ with sync_playwright() as p:
     pg.click('[data-t=coll]');pg.wait_for_timeout(200)
     ok('collection has Items/Achievements switch',pg.locator('[data-cm]').count()==2 and pg.locator('[data-cm=it].on').count()==1)
     pg.click('[data-cm=ach]');pg.wait_for_timeout(150)
-    ok('12 achievement cards',pg.locator('.ac').count()==12)
-    ok('title shows tiers earned',pg.locator('.sh h2').inner_text().startswith('Досягнення · 36 з 36'))
-    ok('maxed cards say all collected',pg.locator('.ac.max').count()==12 and 'Усе зібрано' in pg.locator('.ac').first.inner_text())
+    ok('16 achievement cards',pg.locator('.ac').count()==16)
+    ok('title shows tiers earned',pg.locator('.sh h2').inner_text().startswith('Досягнення · 47 з 47'))
+    ok('maxed cards say all collected',pg.locator('.ac.max').count()==16 and 'Усе зібрано' in pg.locator('.ac').first.inner_text())
     pg.click('[data-cm=it]');pg.wait_for_timeout(100)
     ok('back to items shows series tabs',pg.locator('.stab').count()==6)
     ok('no page errors (1)',errs==[]);pg.context.close()
@@ -43,7 +43,7 @@ with sync_playwright() as p:
     a=st(pg);ok('no double payment after reloads',a['coins']==c1 and json.dumps(a['ach'],sort_keys=True)==ach1)
     ok('dot on collection button for unseen',pg.locator('#dotC').is_visible())
     pg.click('[data-t=coll]');pg.wait_for_timeout(200)
-    ok('opens straight on achievements when unseen',pg.locator('.ac').count()==12 and pg.locator('.ac.fresh').count()>=2)
+    ok('opens straight on achievements when unseen',pg.locator('.ac').count()==16 and pg.locator('.ac.fresh').count()>=2)
     ok('dot cleared after opening',pg.locator('#dotC').is_hidden())
     ok('seen saved',st(pg)['achSeen']==st(pg)['ach'])
     pg.click('#closeX');pg.wait_for_timeout(100)
@@ -119,5 +119,28 @@ with sync_playwright() as p:
     card=pg.locator('.ac').first
     ok('progress text 10 з 25 and reward +10',('10 з 25' in card.inner_text()) and '+10' in card.inner_text())
     w=pg.evaluate("document.querySelector('.ac .apr i').style.width");ok('progress bar 40%',w=='40%');pg.context.close()
+    # 12. нові досягнення: декор, ступінь, подарунки, ряди
+    ks=['design','rank','gift','rows']
+    s=base(home={'wall':3,'floor':3,'light':0,'plant':0,'art':0,'dummy':0},rank=1,grid=[None]*48,stats=stats(gift=5),coins=0,ach={k:v for k,v in MAXED.items() if k not in ks},achSeen={k:v for k,v in MAXED.items() if k not in ks})
+    pg,errs=mk(b,s);a=st(pg)
+    ok('retro: design 6 -> tier 2, rank 1 -> tier 1, gift 5 -> tier 1, rows 48 -> tier 1',a['ach'].get('design')==2 and a['ach'].get('rank')==1 and a['ach'].get('gift')==1 and a['ach'].get('rows')==1)
+    ok('retro coins = 10+30 + 25 + 10 + 20 = 95',a['coins']==95)
+    pg.click('[data-t=coll]');pg.wait_for_timeout(200)
+    names=pg.locator('.ac b').all_inner_texts()
+    ok('cards for the four new achievements exist',all(n in names for n in ['Дизайнерка','Власниця','Щедра подруга','Простір']) and errs==[])
+    rows=pg.locator('.ac',has_text='Простір').first
+    ok('two-tier achievement shows 2 stars',rows.locator('.stars i').count()==2 and pg.locator('.ac',has_text='Дизайнерка').first.locator('.stars i').count()==3)
+    pg.context.close()
+    s=base(grid=[None]*54,ach={**MAXED,'rows':0},achSeen={**MAXED,'rows':0},stats=stats())
+    pg,errs=mk(b,s);a=st(pg)
+    ok('both extra rows -> Простір maxed at tier 2 (+20+60)',a['ach']['rows']==2 and a['coins']==80);pg.context.close()
+    s=base(coins=100,cli={'Дарина':0},stats=stats(gift=4),ach={**MAXED,'gift':0},achSeen={**MAXED,'gift':0})
+    pg,errs=mk(b,s);pg.click('[data-t=story]');pg.click('[data-sg=cl]');pg.click('[data-cl="Дарина"]');pg.wait_for_timeout(150)
+    pg.locator('[data-gf="Дарина"]').click();pg.wait_for_timeout(200);a=st(pg)
+    ok('5th gift counts in stats and unlocks Щедра подруга (+10)',a['stats']['gift']==5 and a['ach']['gift']==1 and a['coins']==100-10+10);pg.context.close()
+    # ремонт нових полів
+    s=base(stats={'merge':1,'gift':'x'},ach={'rows':9,'design':-1})
+    pg,errs=mk(b,s);a=st(pg)
+    ok('repair: new achievement keys are clamped (rows<=2, design>=0, gift int)',a['ach']['rows']<=2 and a['ach']['design']>=0 and isinstance(a['stats']['gift'],int) and errs==[]);pg.context.close()
     b.close()
 print('RESULT:','ALL OK' if all(res) else 'FAILURES');sys.exit(0 if all(res) else 1)

@@ -2,7 +2,7 @@ import sys,json
 from playwright.sync_api import sync_playwright
 f=sys.argv[1];res=[]
 def ok(n,c):res.append(bool(c));print(('PASS ' if c else 'FAIL ')+n)
-K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story']
+K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']
 MAXED={k:3 for k in K}
 def base(**kw):
     s={'v':3,'grid':[None]*42,'ser':6,'coins':0,'served':30,'orders':[{'name':'Дарина','need':[{'c':0,'l':2}]},{'name':'Оксана','need':[{'c':2,'l':2}]},{'name':'Єва','need':[{'c':4,'l':2}]}],'mast':{'lucky':0,'twin':0},'seen':{},'chap':4,'chapSeen':4,'ach':dict(MAXED),'achSeen':dict(MAXED)}
