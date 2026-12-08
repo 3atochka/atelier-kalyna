@@ -1,6 +1,8 @@
 (()=>{
 const $=id=>document.getElementById(id);
 const N=6,SIZE=42,KEY='atelier-kalyna-v3';
+/* Поле: 7 рядів по 6 клітинок, ще до 2 рядів відкриваються за монети (ROWC). Довжина S.grid і є єдиним джерелом правди про кількість рядів. */
+const GRIDS=[SIZE,SIZE+N,SIZE+2*N],ROWC=[400,1200],MINCELL=32;
 
 /* ---------- дані: серії, ланцюжки, предмети ---------- */
 const SER=['Краса','Мода','Дарунки','Кав’ярня','Море','Книги'];
@@ -70,9 +72,9 @@ function fresh(){
   const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
   [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
   g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
-  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0}};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0};
 }
-const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&s.grid.length===SIZE&&Array.isArray(s.orders)&&s.mast;
+const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&GRIDS.includes(s.grid.length)&&Array.isArray(s.orders)&&s.mast;
 /* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
 let saveT=null;
 function flush(){clearTimeout(saveT);saveT=null;S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -105,7 +107,7 @@ function makeOrder(){
 }
 function unlockSeries(){
   if(S.ser>=SER.length||S.served<SERAT[S.ser])return '';
-  for(let i=SIZE-1;i>=0;i--)if(!S.grid[i]){
+  for(let i=S.grid.length-1;i>=0;i--)if(!S.grid[i]){
     S.grid[i]={c:GEN[S.ser],l:1};pop.add(i);mark(S.grid[i]);
     const n=SER[S.ser];S.ser++;return 'Нова серія: '+n+'. Скриня вже на вітрині.';
   }
@@ -122,7 +124,8 @@ function vipOrder(){
 const vipReward=o=>Math.round(reward(o)*1.5);
 let lastVip=null;
 const homeBonus=()=>H.BONUS_STEP*H.HOME.reduce((a,x)=>a+((S.home&&S.home[x.k])||0),0); /* % до нагороди від декору ательє */
-const reward=o=>Math.round(o.need.reduce((a,n)=>a+3*2**(n.l-1),0)*(1+homeBonus()/100));
+const rankBonus=()=>H.RANK[Math.min(3,Math.max(0,(S.rank|0)))].bonus; /* % до нагороди від ступеня ательє */
+const reward=o=>Math.round(o.need.reduce((a,n)=>a+3*2**(n.l-1),0)*(1+(homeBonus()+rankBonus())/100));
 const have=()=>tally(S.grid.filter(Boolean));
 function canServe(o){
   const h=have(),u=tally(o.need);
@@ -185,12 +188,28 @@ function markAch(){
   achFresh=new Set(ACH.filter(a=>achTier(a)>(S.achSeen[a.k]||0)).map(a=>a.k));
   ACH.forEach(a=>{S.achSeen[a.k]=achTier(a)});save();renderBar();
 }
+/* +1 бал дружби (за замовлення або подарунок); на порогах відкриває історію й дає монети. Повертає повідомлення або ''. */
+function bumpCli(who){
+  const k=S.cli[who]=(S.cli[who]||0)+1,li=P.THR.indexOf(k);
+  if(li<0)return '';
+  S.coins+=P.PRIZE[li];
+  return who+': нова історія дружби (вкладка «Клієнти»). Подарунок: +'+P.PRIZE[li]+' монет.';
+}
+const giftCost=n=>10+4*(S.cli[n]||0);
+/* Скільки рядів поле може мати на цьому екрані, щоб клітинка лишалась не меншою за MINCELL пікселів. */
+function fitRows(){
+  const app=document.querySelector('.app');if(!app)return 7;
+  const cs=getComputedStyle(app),nb=parseFloat(cs.getPropertyValue('--nb'))||399,pad=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
+  const avail=window.innerHeight-nb,wMax=app.clientWidth-pad;let rows=7;
+  while(rows<9){const nr=rows+1,w=Math.min(wMax,avail*N/nr);if((w-16-5*6)/N<MINCELL)break;rows=nr}
+  return rows;
+}
 function serve(oi){
   const vip=oi==='vip',o=vip?vipOrder():S.orders[oi];if(!o||!canServe(o))return;
   o.need.forEach(n=>{const i=S.grid.findIndex(x=>x&&x.c===n.c&&x.l===n.l);S.grid[i]=null});
   const r=vip?vipReward(o):reward(o);S.coins+=r;S.served++;if(vip)S.stats.vip++;if(!vip)S.orders[oi]=makeOrder();
   const who=!vip&&P.has(o.name)?o.name:null;let fr='';
-  if(who){const k=S.cli[who]=(S.cli[who]||0)+1,li=P.THR.indexOf(k);if(li>=0){S.coins+=P.PRIZE[li];fr=who+': нова історія дружби (вкладка «Клієнти»). Подарунок: +'+P.PRIZE[li]+' монет.'}}
+  if(who)fr=bumpCli(who);
   if(sel!=null&&!S.grid[sel])sel=null;
   const nc=CHAP.filter(t=>t<=S.served).length,ns=unlockSeries(),newCh=nc>S.chap;
   S.chap=Math.max(S.chap,nc);
@@ -325,6 +344,7 @@ function renderBoard(){
   const sx=sel!=null?S.grid[sel]:null,sa=sx&&!isGen(sx)?serOf(sx.c):-1;
   const vv=vipOrder(),nd=new Set();
   S.orders.concat(vv?[vv]:[]).forEach(o=>o.need.forEach(n=>nd.add(key(n))));
+  $('board').style.setProperty('--ar',(N/(S.grid.length/N)).toFixed(4));
   $('board').innerHTML=S.grid.map((x,i)=>{
     const gen=x&&isGen(x);
     const inner=x?itemHTML(x.c,x.l,cls(pop.has(i)&&'pop',gen&&serOf(x.c)===sa&&'hint',!gen&&nd.has(key(x))&&'need')):'';
@@ -363,7 +383,7 @@ function renderSheet(){
       body=seg+P.names.map(n=>{
         const w=P.get(n),c=S.cli[n]||0,L=lvl(c),open=cliOpen===n;
         return `<div class="${cls('cl',open&&'open')}"><button type="button" class="clh" data-cl="${n}" aria-expanded="${open}"><span class="av big">${P.face(n)}</span><span class="clt"><b>${n}</b><small>${w.trait}</small></span><span class="hearts" aria-label="Дружба: ${L} з 3">${[0,1,2].map(i=>`<i class="${i<L?'on':''}"></i>`).join('')}</span></button>`
-          +(open?`<div class="clb"><p class="clc">Обслужено: ${c}. ${L<3?`Наступна історія після ${P.THR[L]} замовлень (ще ${P.THR[L]-c}).`:'Усі історії відкрито.'}</p>${w.story.slice(0,L).map((t,i)=>`<article class="ch"><h3>Історія ${i+1}</h3><p>${t}</p></article>`).join('')}</div>`:'')+`</div>`;
+          +(open?`<div class="clb"><p class="clc">Балів дружби: ${c} (їх дають замовлення й подарунки). ${L<3?`Наступна історія на ${P.THR[L]} балах (ще ${P.THR[L]-c}).`:'Усі історії відкрито.'}</p>${L<3?`<button type="button" class="buy gift" data-gf="${n}"${S.coins<giftCost(n)?' disabled':''}>Подарувати: ${P.gift(n)} · ${giftCost(n)} <i class="coin"></i></button>`:''}${w.story.slice(0,L).map((t,i)=>`<article class="ch"><h3>Історія ${i+1}</h3><p>${t}</p></article>`).join('')}</div>`:'')+`</div>`;
       }).join('');
     }else body=seg+STORY.map(([t,d],i)=>i<S.chap?`<article class="ch"><h3>Глава ${i+1}. ${t}</h3><p>${d}</p></article>`
       :i===S.chap?`<p class="lock">Глава ${i+1} відкриється після ${CHAP[i]} клієнтів. Ще ${CHAP[i]-S.served}.</p>`:'').join('');
@@ -413,7 +433,13 @@ function renderSheet(){
     title='Майстерність';
     const mseg=`<div class="seg" role="tablist">${[['sk','Навички'],['home','Ательє']].map(([k,t])=>`<button type="button" role="tab" aria-selected="${mastMode===k}" class="${cls(mastMode===k&&'on')}" data-mm="${k}">${t}</button>`).join('')}</div>`;
     if(mastMode==='home'){
-      body=mseg+H.room(S.home)+`<p class="hbonus">Бонус до нагороди за клієнтів: <b>+${homeBonus()}%</b> із ${H.HOME.length*3*H.BONUS_STEP}%</p>`
+      const rk=Math.min(3,S.rank|0),nr=H.RANK[rk+1];
+      const rkCard=nr?`<div class="hrow rankc"><div class="hi"><b>${H.RANK[rk].n}</b><small>ступінь · далі «${nr.n}»: +${nr.bonus}%</small></div><p class="rkneed">${S.served>=nr.served?'Клієнтів достатньо.':`Потрібно ${nr.served} клієнтів (ще ${nr.served-S.served}).`}</p><button type="button" class="buy" data-rk="1"${S.served<nr.served||S.coins<nr.cost?' disabled':''}>Підвищити до «${nr.n}» · ${nr.cost} <i class="coin"></i></button></div>`
+        :`<div class="hrow rankc"><div class="hi"><b>${H.RANK[rk].n}</b><small>найвищий ступінь</small></div></div>`;
+      const rows=S.grid.length/N,fit=fitRows(),canRow=rows<9&&rows<fit,rc=ROWC[rows-7];
+      const rowCard=rows>=9?`<div class="hrow"><div class="hi"><b>Поле: ${rows} рядів</b><small>${S.grid.length} клітинок, більше нікуди</small></div></div>`
+        :`<div class="hrow"><div class="hi"><b>Поле: ${rows} рядів</b><small>${S.grid.length} клітинок</small></div><p class="rkneed">${canRow?'Новий ряд додасть 6 клітинок унизу поля.':'На цьому екрані клітинки стануть замалими, ряд недоступний.'}</p><button type="button" class="buy" data-rw="1"${!canRow||S.coins<rc?' disabled':''}>Додати ряд · ${rc} <i class="coin"></i></button></div>`;
+      body=mseg+H.room(S.home,S.rank)+rkCard+rowCard+`<p class="hbonus">Бонус до нагороди за клієнтів: <b>+${homeBonus()+rankBonus()}%</b><br><span>Декор: +${homeBonus()}% із ${H.HOME.length*3*H.BONUS_STEP}%. Ступінь: +${rankBonus()}%.</span></p>`
         +H.HOME.map(x=>{
           const t=S.home[x.k]||0,max=t>=3,cost=x.cost[t];
           return `<div class="hrow"><div class="hi"><b>${x.n}</b><small>${x.names[t]}</small></div><div class="rank">${[0,1,2].map(i=>`<b class="${i<t?'on':''}"></b>`).join('')}</div><button type="button" class="buy" data-h="${x.k}"${max||S.coins<cost?' disabled':''}>${max?'Готово':`${x.names[t+1]} · ${cost} <i class="coin"></i>`}</button></div>`;
@@ -450,6 +476,7 @@ function repair(s){
   ACH.forEach(a=>{const t=Number.isInteger(oa[a.k])?Math.min(3,Math.max(0,oa[a.k])):0,w=Number.isInteger(os[a.k])?Math.min(t,Math.max(0,os[a.k])):0;s.ach[a.k]=t;s.achSeen[a.k]=w});
   const hm=s.home&&typeof s.home==='object'?s.home:{};
   s.home={};H.HOME.forEach(x=>{s.home[x.k]=Math.min(3,num(hm[x.k],0))});
+  s.rank=Math.min(3,num(s.rank,0));
   const sk=s.streak;s.streak=sk&&Number.isInteger(sk.n)&&sk.n>=0&&sk.n<=9999&&typeof sk.last==='string'&&/^(\d{4}-\d\d-\d\d)?$/.test(sk.last)?{n:sk.n,last:sk.last}:{n:0,last:''};
 }
 
@@ -521,6 +548,19 @@ $('sheet').addEventListener('click',e=>{
   if(cm){collMode=cm.dataset.cm==='ach'?'ach':'it';if(collMode==='it')achFresh=new Set();renderSheet();return}
   const sr=e.target.closest('[data-ser]');
   if(sr){collS=+sr.dataset.ser;renderSheet();return}
+  const gf=e.target.closest('[data-gf]');
+  if(gf){const n=gf.dataset.gf;
+    if(P.has(n)&&lvl(S.cli[n]||0)<3){const cost=giftCost(n);
+      if(S.coins>=cost){S.coins-=cost;const fr=bumpCli(n);markCli();say(fr||n+': «'+P.gift(n)+'! Дякую, мені дуже приємно.»');FX.play('coin');fxq.push({id:'coins',cols:GOLD,n:8});save();render()}}
+    return}
+  const rwb=e.target.closest('[data-rw]');
+  if(rwb){const rows=S.grid.length/N,rc=ROWC[rows-7];
+    if(rows<9&&rows<fitRows()&&S.coins>=rc){S.coins-=rc;for(let i=0;i<N;i++)S.grid.push(null);FX.play('coin');fxq.push({id:'board',cols:GOLD,n:16});say('Поле збільшилось: '+(rows+1)+' рядів.');save();render()}
+    return}
+  const rkb=e.target.closest('[data-rk]');
+  if(rkb){const r0=Math.min(3,S.rank|0),nr=H.RANK[r0+1];
+    if(nr&&S.served>=nr.served&&S.coins>=nr.cost){S.coins-=nr.cost;S.rank=r0+1;FX.play('coin');fxq.push({id:'room',cols:GOLD,n:18});say('Ательє піднялось: «'+nr.n+'». Нагороди +'+nr.bonus+'%.');save();render()}
+    return}
   const mm=e.target.closest('[data-mm]');
   if(mm){mastMode=mm.dataset.mm==='home'?'home':'sk';renderSheet();return}
   const hb=e.target.closest('[data-h]');

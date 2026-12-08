@@ -9,6 +9,8 @@ const HOME=[
   {k:'art',n:'Картини',names:['Порожня стіна','Одна картина','Дві картини','Галерея'],cost:[40,120,320]},
   {k:'dummy',n:'Манекен',names:['Порожньо','Манекен','Манекен у сукні','Дві сукні на подіумі'],cost:[80,240,600]}
 ];
+/* Ступені ательє: bonus — % до нагороди, served — скільки клієнтів потрібно, cost — монети за підвищення */
+const RANK=[{n:'Лавка',bonus:0},{n:'Салон',bonus:6,served:20,cost:300},{n:'Бутик',bonus:12,served:60,cost:900},{n:'Дім моди',bonus:20,served:120,cost:2500}];
 const BONUS_STEP=2; /* % до нагороди за клієнта за кожен куплений рівень */
 const INK='#3b3544';
 const r=(x,y,w,h,f,o)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+f+'"'+(o||'')+'/>';
@@ -76,12 +78,16 @@ function dummy(t){
 function window_(){
   return rr(228,26,72,78,3,'#f6efe1',INK)+r(233,31,62,68,'#bfe3ff')+r(233,31,62,26,'#d8f0ff')+l('M264 31v68M233 65h62','#f6efe1',3)+c(250,46,6,'#fff6dc')+rr(224,102,80,6,2,'#d9c6a0',INK);
 }
-function room(h){
-  h=h||{};
+function sign(rk){
+  const st=[['#8a5430','#f6e2a0'],['#b8923a','#fff6dc'],['#2b2a33','#e3c36a'],['#7f1d4a','#ffe9a8']][rk];
+  return rr(226,7,76,16,3,st[0],INK)+'<text x="264" y="19" text-anchor="middle" font-size="10" font-weight="700" font-family="Georgia,serif" font-style="italic" fill="'+st[1]+'">'+RANK[rk].n+'</text>';
+}
+function room(h,rank){
+  h=h||{};rank=Math.max(0,Math.min(3,rank|0));
   const g=k=>Math.max(0,Math.min(3,h[k]|0));
   return '<svg class="room" id="room" viewBox="0 0 320 200" role="img" aria-label="Ательє">'
-    +wall(g('wall'))+window_()+art(g('art'))+floor(g('floor'))+light(g('light'))+dummy(g('dummy'))+plant(g('plant'))
+    +wall(g('wall'))+window_()+art(g('art'))+floor(g('floor'))+light(g('light'))+dummy(g('dummy'))+plant(g('plant'))+sign(rank)
     +'</svg>';
 }
-return {HOME,BONUS_STEP,room};
+return {HOME,RANK,BONUS_STEP,room};
 })();
