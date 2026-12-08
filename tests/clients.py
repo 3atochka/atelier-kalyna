@@ -9,7 +9,7 @@ def tt():
 def base(**kw):
     g=[None]*42
     s={'v':3,'grid':g,'ser':5,'coins':0,'served':20,'orders':[{'name':'Дарина','need':[{'c':0,'l':2}]},{'name':'Оксана','need':[{'c':2,'l':2}]},{'name':'Єва','need':[{'c':4,'l':2}]}],'mast':{'lucky':0,'twin':0},'seen':{},'chap':4,'chapSeen':4}
-    s['ach']={k:3 for k in ['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']};s['achSeen']=dict(s['ach']);s.update(kw);return s
+    s['ach']={k:3 for k in ['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','stash']};s['achSeen']=dict(s['ach']);s.update(kw);return s
 def mk(b,state,w=393,h=727):
     ctx=b.new_context(viewport={'width':w,'height':h},timezone_id='Europe/Kyiv',device_scale_factor=2)
     ctx.add_init_script("if(!localStorage.getItem('s')){localStorage.setItem('s','1');localStorage.setItem('atelier-kalyna-v3',%s)}"%json.dumps(json.dumps(state)))

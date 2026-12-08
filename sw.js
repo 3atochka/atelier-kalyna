@@ -1,5 +1,5 @@
 /* Офлайн-кеш: при першому відкритті зберігає гру та шрифти, далі працює без мережі. */
-const V='kalyna-v25';
+const V='kalyna-v26';
 const CORE=['./','index.html','style.css','icons.js','people.js','fx.js','home.js','game.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

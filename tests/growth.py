@@ -7,7 +7,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Q,directory=os.path.dirname(os.path.abspath(f))))
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 URL='http://127.0.0.1:%d/%s'%(srv.server_address[1],os.path.basename(f))
-K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']
+K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','stash']
 MAXED={k:3 for k in K}
 HK=['wall','floor','light','plant','art','dummy']
 def base(**kw):
@@ -83,51 +83,114 @@ with sync_playwright() as p:
         pg,errs=mk(b,s);a=st(pg)
         ok('repair: '+name,isinstance(a['rank'],int) and 0<=a['rank']<=3 and errs==[]);pg.context.close()
     s=base();pg,errs=mk(b,s);ok('legacy save has rank 0',st(pg)['rank']==0);pg.context.close()
-    # ---------- нові ряди ----------
-    pg,errs=mk(b,base(coins=1700));home(pg)
-    ok('field card: 7 rows / 42 cells, add-row 400','7 рядів' in pg.locator('[data-rw]').locator('xpath=..').inner_text() and '400' in pg.locator('[data-rw]').inner_text())
-    w7=pg.evaluate("document.getElementById('board').getBoundingClientRect().width")
-    pg.click('[data-rw]');pg.wait_for_timeout(200)
-    a=st(pg);ok('row 8 bought: 48 cells, coins 1300',len(a['grid'])==48 and a['coins']==1300)
-    ok('next row costs 1200','1200' in pg.locator('[data-rw]').inner_text())
-    pg.click('[data-rw]');pg.wait_for_timeout(200);a=st(pg)
-    ok('row 9 bought: 54 cells, coins 100',len(a['grid'])==54 and a['coins']==100)
-    ok('card now says 9 rows and has no button','9 рядів' in pg.locator('.hrow').nth(0).inner_text() or pg.locator('[data-rw]').count()==0)
-    ok('no more row buttons at max',pg.locator('[data-rw]').count()==0)
-    pg.click('#closeX');pg.wait_for_timeout(150)
-    cw=pg.evaluate("(()=>{const r=document.getElementById('board').getBoundingClientRect(),c=document.querySelector('#board .cell').getBoundingClientRect();return [r.width,c.width,r.bottom,document.querySelector('.bar,nav,#bar')?document.querySelector('.bar,nav,#bar').getBoundingClientRect().top:9999]})()")
-    ok('board has 54 cells and the cell is still >= 32px',pg.locator('#board .cell').count()==54 and cw[1]>=32)
-    ok('board shrinks to fit (width 9 rows <= width 7 rows)',cw[0]<=w7+0.5)
-    ok('board does not overlap the bottom bar',cw[2]<=cw[3]+0.5)
-    ok('no page errors (rows)',errs==[]);pg.context.close()
-    pg,errs=mk(b,base(coins=399));home(pg)
-    ok('add row disabled with 399 coins',pg.locator('[data-rw]').is_disabled());pg.context.close()
-    pg,errs=mk(b,base(coins=5000),320,568);home(pg)
-    ok('small screen: row button disabled with explanation',pg.locator('[data-rw]').is_disabled() and 'замалими' in pg.locator('[data-rw]').locator('xpath=..').inner_text())
-    pg.locator('[data-rw]').click(force=True);pg.wait_for_timeout(100)
-    a=st(pg);ok('forced tap on small screen does nothing',len(a['grid'])==42 and a['coins']==5000);pg.context.close()
-    # спавн потрапляє в нові ряди
-    g=[{'c':10,'l':1}]+[{'c':1,'l':1}]*41+[None]*6
-    pg,errs=mk(b,base(grid=g,coins=0))
-    ok('48-cell save loads',pg.locator('#board .cell').count()==48 and errs==[])
-    pg.locator('#board .cell').nth(0).click();pg.wait_for_timeout(200)
-    a=st(pg);ok('chest spawns into the new row (index >= 42)',any(x for x in a['grid'][42:]) and sum(1 for x in a['grid'] if x)==43+ (1 if sum(1 for x in a['grid'][42:] if x)>1 else 0));pg.context.close()
-    # перезавантаження та скидання
-    pg,errs=mk(b,base(coins=400));home(pg);pg.click('[data-rw]');pg.wait_for_timeout(200)
+    # ---------- комора ----------
+    PR=[60,80,100,130,160,200,250,300,360,430,500,600]
+    def opn(pg):pg.click('#stash');pg.wait_for_timeout(150)
+    def item(c=1,l=1):return {'c':c,'l':l}
+    pg,errs=mk(b,base(coins=100))
+    ok('board has 42 cells and cells are big (>=48px)',pg.locator('#board .cell').count()==42 and pg.evaluate("document.querySelector('#board .cell').getBoundingClientRect().width")>=48)
+    ok('stash button says Комора with no cells',pg.locator('#stash').inner_text().strip()=='Комора')
+    opn(pg)
+    ok('sheet title Комора, 12 slots, one buy slot at 60',pg.locator('.sh h2').inner_text()=='Комора' and pg.locator('.sgrid .sc').count()==12 and pg.locator('[data-sb]').count()==1 and '60' in pg.locator('[data-sb]').inner_text())
+    pg.click('[data-sb]');pg.wait_for_timeout(200);a=st(pg)
+    ok('buy cell 1: sn 1, coins 40',a['sn']==1 and a['coins']==40 and len(a['stash'])==12)
+    ok('next cell costs 80 and is disabled with 40 coins','80' in pg.locator('[data-sb]').inner_text() and pg.locator('[data-sb]').is_disabled())
+    pg.locator('[data-sb]').click(force=True);pg.wait_for_timeout(100);a=st(pg)
+    ok('forced tap on disabled buy does nothing',a['sn']==1 and a['coins']==40)
+    ok('button label updates to Комора 0/1',pg.locator('#stash').inner_text().strip()=='Комора 0/1')
+    ok('no page errors (stash buy)',errs==[]);pg.context.close()
+    # усі ціни по черзі
+    pg,errs=mk(b,base(coins=5000));opn(pg);prices=[]
+    for k in range(12):
+        prices.append(int(''.join(ch for ch in pg.locator('[data-sb]').inner_text() if ch.isdigit())));pg.click('[data-sb]');pg.wait_for_timeout(120)
+    a=st(pg)
+    ok('price ladder is %s'%PR,prices==PR)
+    ok('all 12 bought, coins 5000-3170=1830',a['sn']==12 and a['coins']==1830 and pg.locator('[data-sb]').count()==0)
+    ok('label Комора 0/12',pg.locator('#stash').inner_text().strip()=='Комора 0/12');pg.context.close()
+    # сховати / повернути
+    g=[None]*42;g[5]=item(1,2);g[9]=item(10,1)
+    pg,errs=mk(b,base(grid=g,sn=2,stash=[None]*12))
+    free0=pg.inner_text('#free')
+    pg.locator('#board .cell').nth(5).click();pg.wait_for_timeout(100)
+    opn(pg)
+    ok('selected item named in the hint, empty cells glow',pg.locator('.sinfo').inner_text().startswith('Вибрано') and pg.locator('.sc.ready').count()==2)
+    pg.locator('[data-sc="1"]').click();pg.wait_for_timeout(200);a=st(pg)
+    ok('item moved from board 5 into stash cell 1',a['grid'][5] is None and a['stash'][1]=={'c':1,'l':2} and a['stash'][0] is None)
+    ok('label Комора 1/2 and free +1',pg.locator('#stash').inner_text().strip()=='Комора 1/2' and pg.inner_text('#free')!=free0)
+    ok('stash cell shows the item',pg.locator('.sc.has .item').count()==1)
+    pg.locator('[data-sc="1"]').click();pg.wait_for_timeout(200);a=st(pg)
+    ok('tap on stored item returns it to the first free board cell',a['stash'][1] is None and a['grid'][0]=={'c':1,'l':2} and sum(1 for x in a['grid'] if x and x['c']!=17)==2)
+    # скриня теж ховається
+    pg.click('#closeX');pg.locator('#board .cell').nth(9).click();pg.wait_for_timeout(100)
+    sel=pg.evaluate("document.querySelector('#board .cell.sel')!==null")
+    opn(pg);pg.locator('[data-sc="0"]').click();pg.wait_for_timeout(200);a=st(pg)
+    ok('a chest can be stored too (if it stayed selected) or nothing is lost',(a['stash'][0]=={'c':10,'l':1} and a['grid'][9] is None) or (a['stash'][0] is None and a['grid'][9]=={'c':10,'l':1}))
+    ok('no page errors (store/return)',errs==[]);pg.context.close()
+    # без вибору
+    g=[None]*42;g[5]=item(1,2)
+    pg,errs=mk(b,base(grid=g,sn=1,stash=[None]*12));opn(pg)
+    pg.locator('[data-sc="0"]').click();pg.wait_for_timeout(150);a=st(pg)
+    ok('empty cell with nothing selected: no change + hint',a['stash'][0] is None and a['grid'][5]=={'c':1,'l':2} and 'Спершу обери' in pg.locator('.sinfo').inner_text());pg.context.close()
+    # поле повне
+    g=[item(i%4,1) for i in range(42)]
+    st0=[item(1,3)]+[None]*11
+    pg,errs=mk(b,base(grid=g,sn=1,stash=st0));opn(pg)
+    pg.locator('[data-sc="0"]').click();pg.wait_for_timeout(150);a=st(pg)
+    ok('board full: item stays in stash and a note explains',a['stash'][0]=={'c':1,'l':3} and 'немає вільного місця' in pg.locator('.sinfo').inner_text());pg.context.close()
+    # предмети в коморі не рахуються для замовлень
+    g=[None]*42
+    pg,errs=mk(b,base(grid=g,sn=1,stash=[item(0,2)]+[None]*11,orders=[{'name':'Дарина','need':[{'c':0,'l':2}]},{'name':'Оксана','need':[{'c':2,'l':2}]},{'name':'Єва','need':[{'c':4,'l':2}]}]))
+    ok('stash item does not enable serving',pg.locator('.serve:not([disabled])').count()==0);pg.context.close()
+    # перезавантаження і скидання
+    g=[None]*42;g[3]=item(1,2)
+    pg,errs=mk(b,base(grid=g,sn=3,stash=[None]*12,coins=0))
+    pg.locator('#board .cell').nth(3).click();pg.wait_for_timeout(100);opn(pg);pg.locator('[data-sc="2"]').click();pg.wait_for_timeout(200)
     pg.reload();pg.wait_for_timeout(350);a=st(pg)
-    ok('rows survive reload',len(a['grid'])==48 and pg.locator('#board .cell').count()==48)
-    pg.click('#gear');pg.wait_for_timeout(150);pg.click('#rst');pg.click('#rst');pg.wait_for_timeout(250)
-    a=st(pg);ok('new game resets rows and rank',len(a['grid'])==42 and a['rank']==0 and pg.locator('#board .cell').count()==42);pg.context.close()
+    ok('stash survives reload',a['sn']==3 and a['stash'][2]=={'c':1,'l':2} and pg.locator('#stash').inner_text().strip()=='Комора 1/3')
+    pg.click('#gear');pg.wait_for_timeout(150);pg.click('#rst');pg.click('#rst');pg.wait_for_timeout(250);a=st(pg)
+    ok('new game resets stash',a['sn']==0 and a['stash']==[None]*12 and len(a['grid'])==42 and pg.locator('#stash').inner_text().strip()=='Комора');pg.context.close()
+    # досягнення «Комора»
+    pg,errs=mk(b,base(coins=1000,ach={**MAXED,'stash':0},achSeen={**MAXED,'stash':0}));opn(pg)
+    pg.click('[data-sb]');pg.wait_for_timeout(150);pg.click('[data-sb]');pg.wait_for_timeout(250);a=st(pg)
+    ok('2 cells -> achievement tier 1 (+20): 1000-60-80+20',a['ach']['stash']==1 and a['coins']==880);pg.context.close()
+    # ремонт
+    for name,sn,sg in [('sn text','x',[item()]*12),('sn -5',-5,[item()]*12),('sn 99',99,[item()]*12),('sn 2.5',2.5,[item()]*12),('stash not array',3,'zzz'),('stash null',3,None),('stash junk',3,[7,'a',{'c':999,'l':1},{'c':1,'l':99},{'c':1},None,[],item(),item(),item(),item(),item(),item(),item(),item()]),('stash short',4,[item()])]:
+        pg,errs=mk(b,base(sn=sn,stash=sg));a=st(pg)
+        okk=isinstance(a['sn'],int) and 0<=a['sn']<=12 and isinstance(a['stash'],list) and len(a['stash'])==12 and all(x is None or (isinstance(x,dict) and set(x)=={'c','l'}) for x in a['stash']) and all(x is None for x in a['stash'][a['sn']:])
+        ok('repair: '+name,okk and errs==[]);pg.context.close()
+    pg,errs=mk(b,base());a=st(pg);ok('legacy save without stash gets sn 0 and 12 empty slots',a['sn']==0 and a['stash']==[None]*12);pg.context.close()
+    # міграція з v24/v25 (48/54 клітинок)
+    g=[item(1,1)]*40+[None,None]+[item(2,2),item(3,1),None,None,None,None]
+    pg,errs=mk(b,base(grid=g,coins=10));a=st(pg)
+    ok('migration 48: board trimmed to 42 and refund 400',len(a['grid'])==42 and a['coins']==410)
+    ok('migration 48: both extra items found a free board cell, none lost',sum(1 for x in a['grid'] if x)==42 and a['sn']==0 and not any(a['stash']))
+    ok('migration: no errors and 42 cells drawn',errs==[] and pg.locator('#board .cell').count()==42);pg.context.close()
+    g=[item(1,1)]*42+[item(2,2),item(3,1),item(4,3),None,None,None,None,None,None,None,None,None]
+    pg,errs=mk(b,base(grid=g,coins=0));a=st(pg)
+    ok('migration 54 with full board: refund 1600, 3 items moved to stash with 3 new cells',len(a['grid'])==42 and a['coins']==1600+0 and a['sn']==3 and sum(1 for x in a['stash'] if x)==3)
+    ok('migration keeps every item (board 42 + stash 3)',sum(1 for x in a['grid'] if x)==42 and {(x['c'],x['l']) for x in a['stash'] if x}=={(2,2),(3,1),(4,3)});pg.context.close()
+    g=[None]*42+[None]*6
+    pg,errs=mk(b,base(grid=g,coins=5));a=st(pg)
+    ok('migration 48 with empty extra row: just refund',len(a['grid'])==42 and a['coins']==405 and a['sn']==0);pg.context.close()
     # некоректна довжина поля -> нова гра, без падіння
     for L in [43,41,60,0]:
         pg,errs=mk(b,base(grid=[None]*L));a=st(pg)
         ok('grid length %d is rejected safely (fresh 42-cell game)'%L,len(a['grid'])==42 and errs==[]);pg.context.close()
-    # експорт/імпорт з 48 клітинками
-    pg,errs=mk(b,base(grid=[{'c':0,'l':1}]+[None]*47,coins=77))
+    # розкладка
+    for (w,h) in [(320,568),(360,640),(393,727),(412,915)]:
+        pg,errs=mk(b,base(sn=5,stash=[item(1,2),None,item(10,1),None,None]+[None]*7,coins=500),w,h)
+        sw=pg.evaluate("document.documentElement.scrollWidth")
+        r=pg.evaluate("(()=>{const b=document.getElementById('stash').getBoundingClientRect();return [b.left,b.right,b.height]})()")
+        ok('%dx%d: stash button inside the screen and tappable (h>=28), no horizontal scroll'%(w,h),r[0]>=0 and r[1]<=w and r[2]>=28 and sw<=w)
+        opn(pg)
+        r=pg.evaluate("(()=>{const s=document.querySelector('.sheet').getBoundingClientRect(),g=document.querySelector('.sgrid').getBoundingClientRect();return [s.left,s.right,g.left,g.right,document.documentElement.scrollWidth]})()")
+        ok('%dx%d: stash sheet fits and grid inside sheet'%(w,h),r[2]>=r[0]-0.5 and r[3]<=r[1]+0.5 and r[4]<=w and errs==[]);pg.context.close()
+    # експорт
+    pg,errs=mk(b,base(sn=2,stash=[item(0,1),None]+[None]*10,coins=77))
     pg.click('#gear');pg.wait_for_timeout(150)
     with pg.expect_download() as dl:pg.click('#exp')
-    path=dl.value.path();data=open(path,encoding='utf-8').read()
-    ok('export contains 48 cells',len(json.loads(data).get('state',json.loads(data))['grid'])==48)
+    path=dl.value.path();data=json.loads(open(path,encoding='utf-8').read());stt=data.get('state',data)
+    ok('export contains stash',stt['sn']==2 and stt['stash'][0]=={'c':0,'l':1} and len(stt['grid'])==42)
     pg.context.close()
     b.close()
 print('RESULT:','ALL OK' if all(res) else 'FAILURES');sys.exit(0 if all(res) else 1)

@@ -16,7 +16,7 @@ window.__vib=0;navigator.vibrate=function(){window.__vib++;return true};
 try{Object.defineProperty(navigator,'canShare',{value:undefined})}catch(e){}"""
 def state(grid,**kw):
     s={'v':3,'grid':grid,'ser':5,'coins':50,'served':7,'orders':[{'name':'A','need':[{'c':0,'l':2}]},{'name':'B','need':[{'c':2,'l':2}]},{'name':'C','need':[{'c':4,'l':2}]}],'mast':{'lucky':1,'twin':0},'seen':{},'chap':1,'chapSeen':1}
-    s['ach']={k:3 for k in ['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']};s['achSeen']=dict(s['ach']);s.update(kw);return s
+    s['ach']={k:3 for k in ['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','stash']};s['achSeen']=dict(s['ach']);s.update(kw);return s
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=__import__('os').environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
     ctx=b.new_context(viewport={'width':400,'height':860},accept_downloads=True)
@@ -81,7 +81,7 @@ with sync_playwright() as p:
     pg.set_input_files('#impf','/tmp/backup_bad.json');pg.wait_for_timeout(300)
     ok('invalid items rejected',pg.locator('#impok').count()==0)
     # --- імпорт: нормальна копія з іншими монетами
-    good=json.loads(open('/tmp/backup_ok.json').read());good['state']['coins']=777;good['state']['served']=33;good['state']['ach']={k:3 for k in ['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']};good['state']['achSeen']=dict(good['state']['ach'])
+    good=json.loads(open('/tmp/backup_ok.json').read());good['state']['coins']=777;good['state']['served']=33;good['state']['ach']={k:3 for k in ['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','stash']};good['state']['achSeen']=dict(good['state']['ach'])
     open('/tmp/backup_new.json','w').write(json.dumps(good))
     pg.set_input_files('#impf','/tmp/backup_new.json');pg.wait_for_timeout(300)
     ok('valid file asks to confirm',pg.locator('#impok').count()==1 and '777' in pg.locator('#sheet').inner_text())

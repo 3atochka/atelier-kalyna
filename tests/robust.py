@@ -2,7 +2,7 @@ import sys,json
 from playwright.sync_api import sync_playwright
 f=sys.argv[1];res=[]
 def ok(n,c):res.append(bool(c));print(('PASS ' if c else 'FAIL ')+n)
-GOOD={'v':3,'grid':[None]*42,'ser':5,'coins':10,'served':9,'orders':[{'name':'Ева','need':[{'c':0,'l':2}]},{'name':'Єва','need':[{'c':2,'l':2}]},{'name':'Оксана','need':[{'c':4,'l':2}]}],'mast':{'lucky':0,'twin':0},'seen':{},'chap':1,'chapSeen':1,'ach':{k:3 for k in ['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']},'achSeen':{k:3 for k in ['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']}}
+GOOD={'v':3,'grid':[None]*42,'ser':5,'coins':10,'served':9,'orders':[{'name':'Ева','need':[{'c':0,'l':2}]},{'name':'Єва','need':[{'c':2,'l':2}]},{'name':'Оксана','need':[{'c':4,'l':2}]}],'mast':{'lucky':0,'twin':0},'seen':{},'chap':1,'chapSeen':1,'ach':{k:3 for k in ['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','stash']},'achSeen':{k:3 for k in ['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','stash']}}
 GOOD['grid'][0]={'c':10,'l':1};GOOD['grid'][1]={'c':0,'l':1}
 def mk(b,state=None,raw=None,init=''):
     ctx=b.new_context(viewport={'width':400,'height':860},has_touch=True)

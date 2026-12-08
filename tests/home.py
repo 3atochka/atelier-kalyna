@@ -8,7 +8,7 @@ srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Q,director
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 URL='http://127.0.0.1:%d/%s'%(srv.server_address[1],os.path.basename(f))
 def ok(n,c):res.append(bool(c));print(('PASS ' if c else 'FAIL ')+n)
-K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','rows']
+K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','stash']
 MAXED={k:3 for k in K}
 HK=['wall','floor','light','plant','art','dummy']
 COST={'wall':[60,180,450],'floor':[60,180,450],'light':[40,120,320],'plant':[30,90,240],'art':[40,120,320],'dummy':[80,240,600]}

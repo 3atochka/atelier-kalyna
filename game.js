@@ -1,8 +1,8 @@
 (()=>{
 const $=id=>document.getElementById(id);
 const N=6,SIZE=42,KEY='atelier-kalyna-v3';
-/* Поле: 7 рядів по 6 клітинок, ще до 2 рядів відкриваються за монети (ROWC). Довжина S.grid і є єдиним джерелом правди про кількість рядів. */
-const GRIDS=[SIZE,SIZE+N,SIZE+2*N],ROWC=[400,1200],MINCELL=32;
+/* Поле завжди 7 рядів по 6 клітинок. Додаткові клітинки купуються у коморі (STASHC). GRIDS з 48 і 54 клітинок лишились лише для міграції збережень v24–v25. */
+const GRIDS=[SIZE,SIZE+N,SIZE+2*N],STASHC=[60,80,100,130,160,200,250,300,360,430,500,600],SMAX=12,ROWREF=[0,400,1600];
 
 /* ---------- дані: серії, ланцюжки, предмети ---------- */
 const SER=['Краса','Мода','Дарунки','Кав’ярня','Море','Книги'];
@@ -57,7 +57,7 @@ const MAST=[
 ];
 const MAXR=5;
 
-let S,sel=null,drag=null,ghost=null,tab=null,collS=0,msg='',msgT=null,confirmReset=false,pendImp=null,setNote='',storyTab='ch',cliOpen=null,collMode='it',achFresh=new Set(),mastMode='sk';
+let S,sel=null,drag=null,ghost=null,tab=null,collS=0,msg='',msgT=null,confirmReset=false,pendImp=null,setNote='',storyTab='ch',cliOpen=null,collMode='it',achFresh=new Set(),mastMode='sk',stashNote='';
 const pop=new Set();
 const rnd=n=>Math.floor(Math.random()*n);
 const sellVal=l=>Math.max(1,2**(l-2));
@@ -72,7 +72,7 @@ function fresh(){
   const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
   [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
   g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
-  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0};
 }
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&GRIDS.includes(s.grid.length)&&Array.isArray(s.orders)&&s.mast;
 /* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
@@ -152,7 +152,7 @@ const ACH=[
   {k:'design',n:'Дизайнерка',d:'Купуй декор для ательє.',T:[1,6,18],R:[10,30,100],v:()=>sumOf(S.home)},
   {k:'rank',n:'Власниця',d:'Підвищуй ступінь ательє.',T:[1,2,3],R:[25,60,150],v:()=>S.rank|0},
   {k:'gift',n:'Щедра подруга',d:'Дари подарунки клієнтам.',T:[5,25,80],R:[10,30,100],v:()=>S.stats.gift},
-  {k:'rows',n:'Простір',d:'Відкривай додаткові ряди поля.',T:[1,2],R:[20,60],v:()=>S.grid.length/N-7}
+  {k:'stash',n:'Комора',d:'Купуй клітинки у коморі.',T:[2,6,12],R:[20,60,150],v:()=>S.sn|0}
 ];
 const TIERC=['#cfc6b0','#c98a4b','#aab3c0','#f3c13f'];
 const GLY={
@@ -171,7 +171,7 @@ const GLY={
   design:'<path d="M24 11c-7 0-13 5-13 12 0 6 5 8 8 8 3 0 2 3 4 5 8 0 14-6 14-13 0-7-6-12-13-12z" fill="none" stroke-width="2.5"/><circle cx="19" cy="21" r="2.2"/><circle cx="26" cy="18" r="2.2"/><circle cx="32" cy="24" r="2.2"/>',
   rank:'<path d="M9 23L24 10l15 13z"/><rect x="14" y="23" width="20" height="15"/>',
   gift:'<rect x="11" y="21" width="26" height="17" rx="2"/><rect x="9" y="16" width="30" height="7" rx="2"/><path d="M24 16c-6-8-12-3-8 0zM24 16c6-8 12-3 8 0z"/>',
-  rows:'<rect x="10" y="10" width="12" height="12" rx="2"/><rect x="26" y="10" width="12" height="12" rx="2"/><rect x="10" y="26" width="12" height="12" rx="2"/><path d="M32 27v10M27 32h10" fill="none" stroke-width="3"/>'
+  stash:'<rect x="10" y="10" width="12" height="12" rx="2"/><rect x="26" y="10" width="12" height="12" rx="2"/><rect x="10" y="26" width="12" height="12" rx="2"/><path d="M32 27v10M27 32h10" fill="none" stroke-width="3"/>'
 };
 const achTier=a=>S.ach[a.k]||0;
 const achUnseen=()=>ACH.some(a=>achTier(a)>(S.achSeen[a.k]||0));
@@ -204,14 +204,6 @@ function bumpCli(who){
   return who+': нова історія дружби (вкладка «Клієнти»). Подарунок: +'+P.PRIZE[li]+' монет.';
 }
 const giftCost=n=>10+4*(S.cli[n]||0);
-/* Скільки рядів поле може мати на цьому екрані, щоб клітинка лишалась не меншою за MINCELL пікселів. */
-function fitRows(){
-  const app=document.querySelector('.app');if(!app)return 7;
-  const cs=getComputedStyle(app),nb=parseFloat(cs.getPropertyValue('--nb'))||399,pad=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
-  const avail=window.innerHeight-nb,wMax=app.clientWidth-pad;let rows=7;
-  while(rows<9){const nr=rows+1,w=Math.min(wMax,avail*N/nr);if((w-16-5*6)/N<MINCELL)break;rows=nr}
-  return rows;
-}
 function serve(oi){
   const vip=oi==='vip',o=vip?vipOrder():S.orders[oi];if(!o||!canServe(o))return;
   o.need.forEach(n=>{const i=S.grid.findIndex(x=>x&&x.c===n.c&&x.l===n.l);S.grid[i]=null});
@@ -352,7 +344,6 @@ function renderBoard(){
   const sx=sel!=null?S.grid[sel]:null,sa=sx&&!isGen(sx)?serOf(sx.c):-1;
   const vv=vipOrder(),nd=new Set();
   S.orders.concat(vv?[vv]:[]).forEach(o=>o.need.forEach(n=>nd.add(key(n))));
-  $('board').style.setProperty('--ar',(N/(S.grid.length/N)).toFixed(4));
   $('board').innerHTML=S.grid.map((x,i)=>{
     const gen=x&&isGen(x);
     const inner=x?itemHTML(x.c,x.l,cls(pop.has(i)&&'pop',gen&&serOf(x.c)===sa&&'hint',!gen&&nd.has(key(x))&&'need')):'';
@@ -366,7 +357,7 @@ function renderStatus(){
   const t=msg||(a
     ?`${nm(a.c,a.l)} · ${SER[serOf(a.c)]}, рівень ${a.l} з ${LEN(a.c)}. ${a.l===LEN(a.c)?'Найвищий рівень: для замовлень або на продаж.':'Торкнись такого самого, щоб обʼєднати.'}`
     :S.served<3?'Торкнись скрині, щоб отримати предмет. Однакові предмети перетягуй один на одного.':'Торкнись предмета, щоб побачити назву.');
-  $('st').textContent=t;$('free').textContent=`Вільно: ${free}`;
+  $('st').textContent=t;$('free').textContent=`Вільно: ${free}`;$('stash').textContent=S.sn?`Комора ${S.stash.filter(Boolean).length}/${S.sn}`:'Комора';
 }
 function renderSell(){
   const a=sel!=null?S.grid[sel]:null;
@@ -378,10 +369,10 @@ function render(){checkAch();renderHeader();renderOrders();renderBoard();renderS
 function say(t){msg=t;clearTimeout(msgT);msgT=setTimeout(()=>{msg='';renderStatus()},3200);renderStatus()}
 
 /* ---------- панелі ---------- */
-function openSheet(t){tab=t;confirmReset=false;if(t==='coll'&&achUnseen())collMode='ach';document.body.classList.add('sheet-open');renderSheet();$('sheet').scrollTop=0;
+function openSheet(t){tab=t;confirmReset=false;stashNote='';if(t==='coll'&&achUnseen())collMode='ach';document.body.classList.add('sheet-open');renderSheet();$('sheet').scrollTop=0;
   if(t==='story'){if(S.chap>S.chapSeen)storyTab='ch';else if(cliUnseen())storyTab='cl';markCli();S.chapSeen=S.chap;save();renderBar();renderSheet()}}
 function markCli(){if(storyTab!=='cl')return;P.names.forEach(n=>{const l=lvl(S.cli[n]||0);if(l)S.cliSeen[n]=l})}
-function closeSheet(){tab=null;achFresh=new Set();confirmReset=false;pendImp=null;setNote='';document.body.classList.remove('sheet-open')}
+function closeSheet(){tab=null;stashNote='';achFresh=new Set();confirmReset=false;pendImp=null;setNote='';document.body.classList.remove('sheet-open')}
 function renderSheet(){
   let title,body;
   if(tab==='story'){
@@ -418,6 +409,19 @@ function renderSheet(){
     };
     body=cseg+`<div class="stabs">${tabs}</div><p id="colInfo">Торкнись предмета, щоб побачити назву.</p>${[...SERC[collS],GEN[collS]].map(chain).join('')}`;
     }
+  }else if(tab==='stash'){
+    title='Комора';
+    const used=S.stash.filter(Boolean).length,a=sel!=null?S.grid[sel]:null;
+    const info=a?`Вибрано: ${nm(a.c,a.l)}. Торкнись порожньої клітинки, щоб сховати його.`:'Обери предмет на полі, потім торкнись порожньої клітинки тут. Торкнись предмета в коморі, щоб повернути його на поле.';
+    const cells=Array.from({length:SMAX},(_,i)=>{
+      if(i<S.sn){const x=S.stash[i];
+        return x?`<button type="button" class="sc has" data-sc="${i}" aria-label="${nm(x.c,x.l)}, рівень ${x.l}. Повернути на поле">${itemHTML(x.c,x.l,'')}</button>`
+          :`<button type="button" class="${cls('sc',a&&'ready')}" data-sc="${i}" aria-label="Порожня клітинка комори"></button>`}
+      if(i===S.sn)return `<button type="button" class="sc lock next" data-sb="1"${S.coins>=STASHC[i]?'':' disabled'} aria-label="Купити клітинку за ${STASHC[i]} монет"><span>${STASHC[i]}</span><i class="coin"></i></button>`;
+      return `<div class="sc lock far" aria-hidden="true"></div>`;
+    }).join('');
+    body=`<p class="note">${S.sn?`Зайнято ${used} з ${S.sn}. Клітинок можна купити до ${SMAX}.`:'Клітинок поки немає: купи першу.'} Предмети в коморі не беруть участі в замовленнях.</p>`
+      +`<div class="sgrid">${cells}</div><p class="sinfo" role="status">${stashNote||info}</p>`;
   }else if(tab==='daily'){
     ensureDay();title='Завдання дня';
     const d=S.daily,st=streakNow(),nx=loginNext();
@@ -444,10 +448,7 @@ function renderSheet(){
       const rk=Math.min(3,S.rank|0),nr=H.RANK[rk+1];
       const rkCard=nr?`<div class="hrow rankc"><div class="hi"><b>${H.RANK[rk].n}</b><small>ступінь · далі «${nr.n}»: +${nr.bonus}%</small></div><p class="rkneed">${S.served>=nr.served?'Клієнтів достатньо.':`Потрібно ${nr.served} клієнтів (ще ${nr.served-S.served}).`}</p><button type="button" class="buy" data-rk="1"${S.served<nr.served||S.coins<nr.cost?' disabled':''}>Підвищити до «${nr.n}» · ${nr.cost} <i class="coin"></i></button></div>`
         :`<div class="hrow rankc"><div class="hi"><b>${H.RANK[rk].n}</b><small>найвищий ступінь</small></div></div>`;
-      const rows=S.grid.length/N,fit=fitRows(),canRow=rows<9&&rows<fit,rc=ROWC[rows-7];
-      const rowCard=rows>=9?`<div class="hrow"><div class="hi"><b>Поле: ${rows} рядів</b><small>${S.grid.length} клітинок, більше нікуди</small></div></div>`
-        :`<div class="hrow"><div class="hi"><b>Поле: ${rows} рядів</b><small>${S.grid.length} клітинок</small></div><p class="rkneed">${canRow?'Новий ряд додасть 6 клітинок унизу поля.':'На цьому екрані клітинки стануть замалими, ряд недоступний.'}</p><button type="button" class="buy" data-rw="1"${!canRow||S.coins<rc?' disabled':''}>Додати ряд · ${rc} <i class="coin"></i></button></div>`;
-      body=mseg+H.room(S.home,S.rank)+rkCard+rowCard+`<p class="hbonus">Бонус до нагороди за клієнтів: <b>+${homeBonus()+rankBonus()}%</b><br><span>Декор: +${homeBonus()}% із ${H.HOME.length*3*H.BONUS_STEP}%. Ступінь: +${rankBonus()}%.</span></p>`
+      body=mseg+H.room(S.home,S.rank)+rkCard+`<p class="hbonus">Бонус до нагороди за клієнтів: <b>+${homeBonus()+rankBonus()}%</b><br><span>Декор: +${homeBonus()}% із ${H.HOME.length*3*H.BONUS_STEP}%. Ступінь: +${rankBonus()}%.</span></p>`
         +H.HOME.map(x=>{
           const t=S.home[x.k]||0,max=t>=3,cost=x.cost[t];
           return `<div class="hrow"><div class="hi"><b>${x.n}</b><small>${x.names[t]}</small></div><div class="rank">${[0,1,2].map(i=>`<b class="${i<t?'on':''}"></b>`).join('')}</div><button type="button" class="buy" data-h="${x.k}"${max||S.coins<cost?' disabled':''}>${max?'Готово':`${x.names[t+1]} · ${cost} <i class="coin"></i>`}</button></div>`;
@@ -466,6 +467,18 @@ function repair(s){
   const num=(v,d)=>Number.isFinite(v)&&v>=0?Math.floor(v):d;
   s.grid=s.grid.map(x=>it(x)?{c:x.c,l:x.l}:null);
   s.coins=num(s.coins,0);s.served=num(s.served,0);s.chapSeen=num(s.chapSeen,0);
+  s.sn=Math.min(SMAX,num(s.sn,0));
+  const sa=Array.isArray(s.stash)?s.stash:[];
+  s.stash=Array.from({length:SMAX},(_,i)=>i<s.sn&&it(sa[i])?{c:sa[i].c,l:sa[i].l}:null);
+  if(s.grid.length>SIZE){ /* міграція v24–v25: додаткові ряди скасовано, предмети переїжджають, монети повертаються */
+    const extra=s.grid.slice(SIZE).filter(Boolean);s.coins+=ROWREF[(s.grid.length-SIZE)/N];s.grid=s.grid.slice(0,SIZE);
+    extra.forEach(x=>{
+      let f=s.grid.indexOf(null);if(f>=0){s.grid[f]=x;return}
+      f=s.stash.findIndex((y,i)=>i<s.sn&&!y);
+      if(f<0&&s.sn<SMAX){s.sn++;f=s.sn-1}
+      if(f>=0)s.stash[f]=x;else s.coins+=sellVal(x.l);
+    });
+  }
   s.ser=Math.min(SER.length,Math.max(3,Number.isInteger(s.ser)?s.ser:3));
   s.mast={lucky:Math.min(MAXR,num(s.mast&&s.mast.lucky,0)),twin:Math.min(MAXR,num(s.mast&&s.mast.twin,0))};
   s.orders=s.orders.filter(o=>o&&typeof o.name==='string'&&o.name.length>0&&Array.isArray(o.need)&&o.need.length>0&&o.need.every(n=>it(n)&&!CH[n.c].gen&&serOf(n.c)<s.ser))
@@ -529,6 +542,7 @@ $('orders').addEventListener('click',e=>{
   if(s&&!s.disabled)serve(s.dataset.o==='vip'?'vip':+s.dataset.o);else if(w&&!w.disabled)swapOrder(+w.dataset.s);
 });
 $('sell').addEventListener('click',()=>{if(sel!=null&&S.grid[sel]){sellAt(sel);render()}else say('Обери предмет або перетягни його сюди.')});
+$('stash').addEventListener('click',()=>openSheet('stash'));
 document.querySelector('.bar').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)openSheet(b.dataset.t)});
 $('back').addEventListener('click',closeSheet);
 $('gear').addEventListener('click',()=>{pendImp=null;setNote='';openSheet('set')});
@@ -561,9 +575,17 @@ $('sheet').addEventListener('click',e=>{
     if(P.has(n)&&lvl(S.cli[n]||0)<3){const cost=giftCost(n);
       if(S.coins>=cost){S.coins-=cost;S.stats.gift++;const fr=bumpCli(n);markCli();say(fr||n+': «'+P.gift(n)+'! Дякую, мені дуже приємно.»');FX.play('coin');fxq.push({id:'coins',cols:GOLD,n:8});save();render()}}
     return}
-  const rwb=e.target.closest('[data-rw]');
-  if(rwb){const rows=S.grid.length/N,rc=ROWC[rows-7];
-    if(rows<9&&rows<fitRows()&&S.coins>=rc){S.coins-=rc;for(let i=0;i<N;i++)S.grid.push(null);FX.play('coin');fxq.push({id:'board',cols:GOLD,n:16});say('Поле збільшилось: '+(rows+1)+' рядів.');save();render()}
+  const sb=e.target.closest('[data-sb]');
+  if(sb){const c=STASHC[S.sn];
+    if(S.sn<SMAX&&S.coins>=c){S.coins-=c;S.sn++;stashNote='';FX.play('coin');fxq.push({id:'stash',cols:GOLD,n:10});say('Нова клітинка в коморі: '+S.sn+' з '+SMAX+'.');save();render()}
+    return}
+  const sc=e.target.closest('[data-sc]');
+  if(sc){const i=+sc.dataset.sc;if(!(i>=0&&i<S.sn))return;const x=S.stash[i],a=sel!=null?S.grid[sel]:null;
+    if(x){const f=S.grid.indexOf(null);
+      if(f<0){stashNote='На полі немає вільного місця. Звільни клітинку, щоб повернути предмет.';renderSheet();return}
+      S.grid[f]=x;S.stash[i]=null;pop.add(f);stashNote='';FX.play('tick');save();render()}
+    else if(a){S.stash[i]=a;S.grid[sel]=null;sel=null;stashNote='';FX.play('tick');save();render()}
+    else{stashNote='Спершу обери предмет на полі, потім торкнись порожньої клітинки.';renderSheet()}
     return}
   const rkb=e.target.closest('[data-rk]');
   if(rkb){const r0=Math.min(3,S.rank|0),nr=H.RANK[r0+1];
