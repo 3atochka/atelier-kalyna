@@ -11,7 +11,7 @@ def ok(n,c):res.append(bool(c));print(('PASS ' if c else 'FAIL ')+n)
 K=['merge','spawn','serve','crown','collect','friends','vip','daily','streak','sell','mastery','story','design','rank','gift','stash']
 MAXED={k:3 for k in K}
 HK=['wall','floor','light','plant','art','dummy']
-COST={'wall':[60,180,450],'floor':[60,180,450],'light':[40,120,320],'plant':[30,90,240],'art':[40,120,320],'dummy':[80,240,600]}
+COST={'wall':[150,450,1200],'floor':[150,450,1200],'light':[100,300,800],'plant':[80,220,600],'art':[100,300,800],'dummy':[200,600,1500]}
 def base(**kw):
     s={'v':3,'grid':[None]*42,'ser':5,'coins':0,'served':30,'orders':[{'name':'Дарина','need':[{'c':0,'l':2}]},{'name':'Оксана','need':[{'c':2,'l':2}]},{'name':'Єва','need':[{'c':4,'l':2}]}],'mast':{'lucky':0,'twin':0},'seen':{},'chap':4,'chapSeen':4,'ach':dict(MAXED),'achSeen':dict(MAXED)}
     s.update(kw);return s
@@ -39,17 +39,17 @@ with sync_playwright() as p:
     ok('back to skills',pg.locator('[data-m]').count()==2 and pg.locator('#room').count()==0)
     ok('no page errors (1)',errs==[]);pg.context.close()
     # 2. покупка
-    pg,errs=mk(b,base(coins=100));home(pg)
-    ok('with 100 coins all six first-tier prices (<=80) are affordable',pg.locator('[data-h]:not([disabled])').count()==6)
+    pg,errs=mk(b,base(coins=250));home(pg)
+    ok('with 250 coins all six first-tier prices (<=200) are affordable',pg.locator('[data-h]:not([disabled])').count()==6)
     pg.click('[data-h=wall]');pg.wait_for_timeout(200)
-    a=st(pg);ok('buy wall tier 1: coins 100->40, home.wall=1',a['coins']==40 and a['home']['wall']==1 and sum(a['home'].values())==1)
+    a=st(pg);ok('buy wall tier 1: coins 250->100, home.wall=1',a['coins']==100 and a['home']['wall']==1 and sum(a['home'].values())==1)
     ok('bonus is now +2%','+2%' in pg.locator('.hbonus').inner_text())
-    ok('header coins updated',pg.inner_text('#coins')=='40')
+    ok('header coins updated',pg.inner_text('#coins')=='100')
     ok('still on home tab after buying',pg.locator('svg#room').count()==1)
     pg.click('[data-h=wall]',force=True);pg.wait_for_timeout(120)
-    a=st(pg);ok('wall tier 2 costs 180: not bought with 40 coins',a['home']['wall']==1 and a['coins']==40)
+    a=st(pg);ok('wall tier 2 costs 450: not bought with 100 coins',a['home']['wall']==1 and a['coins']==100)
     pg.click('[data-h=plant]');pg.click('[data-h=plant]',force=True);pg.wait_for_timeout(150)
-    a=st(pg);ok('plant 30: bought once, second tap (90) refused',a['home']['plant']==1 and a['coins']==10)
+    a=st(pg);ok('plant 80: bought once, second tap (220) refused',a['home']['plant']==1 and a['coins']==20)
     pg.reload();pg.wait_for_timeout(300);a=st(pg);ok('home survives reload',a['home']['wall']==1 and a['home']['plant']==1);ok('no page errors (2)',errs==[]);pg.context.close()
     # 3. максимум
     pg,errs=mk(b,base(coins=10**6,home={k:2 for k in HK}));home(pg)

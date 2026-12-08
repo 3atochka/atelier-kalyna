@@ -31,20 +31,20 @@ with sync_playwright() as p:
     pg,errs=mk(b,base(coins=100,cli={'Дарина':2},cliSeen={}))
     clients(pg,'Дарина')
     btn=pg.locator('[data-gf="Дарина"]')
-    ok('gift button shows gift name and price 10+4*2=18','Закладка з вишивкою' in btn.inner_text() and '18' in btn.inner_text())
+    ok('gift button shows gift name and price 14+6*2=26','Закладка з вишивкою' in btn.inner_text() and '26' in btn.inner_text())
     btn.click();pg.wait_for_timeout(200)
     a=st(pg)
-    ok('gift at 2 points -> 3 points, story prize +20 (100-18+20)',a['cli']['Дарина']==3 and a['coins']==102)
+    ok('gift at 2 points -> 3 points, story prize +20 (100-26+20)',a['cli']['Дарина']==3 and a['coins']==94)
     ok('gift does not count as a served client',a['served']==30)
     ok('hearts: 1 of 3 and story 1 visible',pg.locator('.cl.open .hearts i.on').count()==1 and pg.locator('.cl.open .clb article.ch').count()==1)
-    ok('price rose to 22 (10+4*3)','22' in pg.locator('[data-gf="Дарина"]').inner_text())
+    ok('price rose to 32 (14+6*3)','32' in pg.locator('[data-gf="Дарина"]').inner_text())
     ok('opened sheet marks story seen (no dot)',st(pg)['cliSeen'].get('Дарина')==1 and pg.locator('#dot').is_hidden())
     ok('message mentions new story','історія' in pg.locator('#st').inner_text())
     ok('no page errors (gift)',errs==[]);pg.context.close()
-    pg,errs=mk(b,base(coins=17,cli={'Дарина':2}));clients(pg,'Дарина')
-    ok('gift disabled when coins < price (17<18)',pg.locator('[data-gf="Дарина"]').is_disabled())
+    pg,errs=mk(b,base(coins=25,cli={'Дарина':2}));clients(pg,'Дарина')
+    ok('gift disabled when coins < price (25<26)',pg.locator('[data-gf="Дарина"]').is_disabled())
     pg.locator('[data-gf="Дарина"]').click(force=True);pg.wait_for_timeout(100)
-    a=st(pg);ok('forced tap does nothing',a['coins']==17 and a['cli']['Дарина']==2);pg.context.close()
+    a=st(pg);ok('forced tap does nothing',a['coins']==25 and a['cli']['Дарина']==2);pg.context.close()
     pg,errs=mk(b,base(coins=1000,cli={'Єва':15},cliSeen={'Єва':3}));clients(pg,'Єва')
     ok('no gift button at max friendship',pg.locator('[data-gf]').count()==0 and 'Усі історії відкрито' in pg.locator('.clc').inner_text())
     pg.context.close()
@@ -53,19 +53,19 @@ with sync_playwright() as p:
     for i in range(15):
         pg.locator('[data-gf="Оксана"]').click();pg.wait_for_timeout(40)
     a=st(pg);spent=1000-a['coins']+20+30+50
-    ok('15 gifts reach max (15 points) and the total cost is 10*15+4*105 = 570',a['cli']['Оксана']==15 and spent==570 and pg.locator('[data-gf]').count()==0)
+    ok('15 gifts reach max (15 points) and the total cost is 14*15+6*105 = 840',a['cli']['Оксана']==15 and spent==840 and pg.locator('[data-gf]').count()==0)
     pg.context.close()
     # ---------- ступені ательє ----------
     pg,errs=mk(b,base(coins=5000,served=10));home(pg)
     ok('starts as Лавка with sign',pg.locator('.rankc b').inner_text()=='Лавка' and 'Лавка' in pg.inner_html('#room'))
     ok('rank button disabled: not enough clients','Потрібно 20 клієнтів (ще 10)' in pg.locator('.rankc').inner_text() and pg.locator('[data-rk]').is_disabled())
     pg.locator('[data-rk]').click(force=True);ok('forced tap does nothing',st(pg)['rank']==0 and st(pg)['coins']==5000);pg.context.close()
-    pg,errs=mk(b,base(coins=299,served=25));home(pg)
-    ok('rank button disabled: not enough coins (299<300)',pg.locator('[data-rk]').is_disabled());pg.context.close()
-    pg,errs=mk(b,base(coins=300,served=25));home(pg)
+    pg,errs=mk(b,base(coins=599,served=25));home(pg)
+    ok('rank button disabled: not enough coins (599<600)',pg.locator('[data-rk]').is_disabled());pg.context.close()
+    pg,errs=mk(b,base(coins=600,served=25));home(pg)
     pg.click('[data-rk]');pg.wait_for_timeout(200);a=st(pg)
     ok('Салон bought: rank 1, coins 0',a['rank']==1 and a['coins']==0)
-    ok('card now offers Бутик (900, 60 clients)','Бутик' in pg.locator('.rankc').inner_text() and '900' in pg.locator('[data-rk]').inner_text())
+    ok('card now offers Бутик (2200, 60 clients)','Бутик' in pg.locator('.rankc').inner_text() and '2200' in pg.locator('[data-rk]').inner_text())
     ok('sign in the room says Салон','Салон' in pg.inner_html('#room'))
     ok('bonus +6% shown','+6%' in pg.locator('.hbonus').inner_text())
     ok('no page errors (rank)',errs==[]);pg.context.close()
@@ -84,28 +84,28 @@ with sync_playwright() as p:
         ok('repair: '+name,isinstance(a['rank'],int) and 0<=a['rank']<=3 and errs==[]);pg.context.close()
     s=base();pg,errs=mk(b,s);ok('legacy save has rank 0',st(pg)['rank']==0);pg.context.close()
     # ---------- комора ----------
-    PR=[60,80,100,130,160,200,250,300,360,430,500,600]
+    PR=[80,110,150,200,260,330,420,520,640,780,940,1100]
     def opn(pg):pg.click('#stash');pg.wait_for_timeout(150)
     def item(c=1,l=1):return {'c':c,'l':l}
     pg,errs=mk(b,base(coins=100))
     ok('board has 42 cells and cells are big (>=48px)',pg.locator('#board .cell').count()==42 and pg.evaluate("document.querySelector('#board .cell').getBoundingClientRect().width")>=48)
     ok('stash button says Комора with no cells',pg.locator('#stash').inner_text().strip()=='Комора')
     opn(pg)
-    ok('sheet title Комора, 12 slots, one buy slot at 60',pg.locator('.sh h2').inner_text()=='Комора' and pg.locator('.sgrid .sc').count()==12 and pg.locator('[data-sb]').count()==1 and '60' in pg.locator('[data-sb]').inner_text())
+    ok('sheet title Комора, 12 slots, one buy slot at 80',pg.locator('.sh h2').inner_text()=='Комора' and pg.locator('.sgrid .sc').count()==12 and pg.locator('[data-sb]').count()==1 and '80' in pg.locator('[data-sb]').inner_text())
     pg.click('[data-sb]');pg.wait_for_timeout(200);a=st(pg)
-    ok('buy cell 1: sn 1, coins 40',a['sn']==1 and a['coins']==40 and len(a['stash'])==12)
-    ok('next cell costs 80 and is disabled with 40 coins','80' in pg.locator('[data-sb]').inner_text() and pg.locator('[data-sb]').is_disabled())
+    ok('buy cell 1: sn 1, coins 20',a['sn']==1 and a['coins']==20 and len(a['stash'])==12)
+    ok('next cell costs 110 and is disabled with 20 coins','110' in pg.locator('[data-sb]').inner_text() and pg.locator('[data-sb]').is_disabled())
     pg.locator('[data-sb]').click(force=True);pg.wait_for_timeout(100);a=st(pg)
-    ok('forced tap on disabled buy does nothing',a['sn']==1 and a['coins']==40)
+    ok('forced tap on disabled buy does nothing',a['sn']==1 and a['coins']==20)
     ok('button label updates to Комора 0/1',pg.locator('#stash').inner_text().strip()=='Комора 0/1')
     ok('no page errors (stash buy)',errs==[]);pg.context.close()
     # усі ціни по черзі
-    pg,errs=mk(b,base(coins=5000));opn(pg);prices=[]
+    pg,errs=mk(b,base(coins=10000));opn(pg);prices=[]
     for k in range(12):
         prices.append(int(''.join(ch for ch in pg.locator('[data-sb]').inner_text() if ch.isdigit())));pg.click('[data-sb]');pg.wait_for_timeout(120)
     a=st(pg)
     ok('price ladder is %s'%PR,prices==PR)
-    ok('all 12 bought, coins 5000-3170=1830',a['sn']==12 and a['coins']==1830 and pg.locator('[data-sb]').count()==0)
+    ok('all 12 bought, coins 10000-5530=4470',a['sn']==12 and a['coins']==4470 and pg.locator('[data-sb]').count()==0)
     ok('label Комора 0/12',pg.locator('#stash').inner_text().strip()=='Комора 0/12');pg.context.close()
     # сховати / повернути
     g=[None]*42;g[5]=item(1,2);g[9]=item(10,1)
@@ -152,7 +152,7 @@ with sync_playwright() as p:
     # досягнення «Комора»
     pg,errs=mk(b,base(coins=1000,ach={**MAXED,'stash':0},achSeen={**MAXED,'stash':0}));opn(pg)
     pg.click('[data-sb]');pg.wait_for_timeout(150);pg.click('[data-sb]');pg.wait_for_timeout(250);a=st(pg)
-    ok('2 cells -> achievement tier 1 (+20): 1000-60-80+20',a['ach']['stash']==1 and a['coins']==880);pg.context.close()
+    ok('2 cells -> achievement tier 1 (+20): 1000-80-110+20',a['ach']['stash']==1 and a['coins']==830);pg.context.close()
     # ремонт
     for name,sn,sg in [('sn text','x',[item()]*12),('sn -5',-5,[item()]*12),('sn 99',99,[item()]*12),('sn 2.5',2.5,[item()]*12),('stash not array',3,'zzz'),('stash null',3,None),('stash junk',3,[7,'a',{'c':999,'l':1},{'c':1,'l':99},{'c':1},None,[],item(),item(),item(),item(),item(),item(),item(),item()]),('stash short',4,[item()])]:
         pg,errs=mk(b,base(sn=sn,stash=sg));a=st(pg)

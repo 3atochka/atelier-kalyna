@@ -94,7 +94,7 @@ with sync_playwright() as p:
         pg.click('#closeX');pg.wait_for_timeout(200)
     setst("o=>{o.coins=1000}");reload()
     pg.click('[data-t=mast]');pg.wait_for_timeout(200);pg.locator('.buy').first.click();pg.wait_for_timeout(100)
-    ok('mastery purchase',st()['mast']['lucky']==1 and st()['coins']==960)
+    ok('mastery purchase',st()['mast']['lucky']==1 and st()['coins']==920)
     pg.click('#closeX')
     # persistence
     c0=st()['coins'];reload();ok('persistence',st()['coins']==c0 and pg.inner_text('#coins')==str(c0))

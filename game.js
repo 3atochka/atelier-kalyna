@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const N=6,SIZE=42,KEY='atelier-kalyna-v3';
 /* Поле завжди 7 рядів по 6 клітинок. Додаткові клітинки купуються у коморі (STASHC). GRIDS з 48 і 54 клітинок лишились лише для міграції збережень v24–v25. */
-const GRIDS=[SIZE,SIZE+N,SIZE+2*N],STASHC=[60,80,100,130,160,200,250,300,360,430,500,600],SMAX=12,ROWREF=[0,400,1600];
+const GRIDS=[SIZE,SIZE+N,SIZE+2*N],STASHC=[80,110,150,200,260,330,420,520,640,780,940,1100],SMAX=12,ROWREF=[0,400,1600];
 
 /* ---------- дані: серії, ланцюжки, предмети ---------- */
 const SER=['Краса','Мода','Дарунки','Кав’ярня','Море','Книги'];
@@ -52,8 +52,8 @@ const STORY=[
  ['Нова сторінка','Тепер блокнот лежить на вітрині, відкритий на чистій сторінці. Кожен, хто заходить, може залишити там власний ескіз. Ательє Калина працює далі.']
 ];
 const MAST=[
- {k:'lucky',n:'Щасливий крій',d:'Додатковий шанс, що скриня видасть предмет 2 рівня.',step:6,base:40},
- {k:'twin',n:'Подвійна нитка',d:'Додатковий шанс, що скриня видасть одразу два предмети.',step:5,base:60}
+ {k:'lucky',n:'Щасливий крій',d:'Додатковий шанс, що скриня видасть предмет 2 рівня.',step:6,base:80},
+ {k:'twin',n:'Подвійна нитка',d:'Додатковий шанс, що скриня видасть одразу два предмети.',step:5,base:120}
 ];
 const MAXR=5;
 
@@ -95,7 +95,7 @@ function mark(x){const k=key(x);if(S.seen[k])return false;S.seen[k]=1;return tru
 
 /* ---------- замовлення ---------- */
 function makeOrder(){
-  const d=S.served,maxL=Math.min(7,2+Math.floor(d/6));
+  const d=S.served,maxL=Math.min(7,2+Math.floor(d/8));
   const taken=S.orders.map(o=>o.name);let name;
   do{name=NAMES[rnd(NAMES.length)]}while(taken.includes(name)&&taken.length<NAMES.length);
   const n=1+(d>=3&&Math.random()<.5?1:0)+(d>=12&&Math.random()<.4?1:0);
@@ -203,7 +203,7 @@ function bumpCli(who){
   S.coins+=P.PRIZE[li];
   return who+': нова історія дружби (вкладка «Клієнти»). Подарунок: +'+P.PRIZE[li]+' монет.';
 }
-const giftCost=n=>10+4*(S.cli[n]||0);
+const giftCost=n=>14+6*(S.cli[n]||0);
 function serve(oi){
   const vip=oi==='vip',o=vip?vipOrder():S.orders[oi];if(!o||!canServe(o))return;
   o.need.forEach(n=>{const i=S.grid.findIndex(x=>x&&x.c===n.c&&x.l===n.l);S.grid[i]=null});

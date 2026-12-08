@@ -137,7 +137,7 @@ with sync_playwright() as p:
     s=base(coins=100,cli={'Дарина':0},stats=stats(gift=4),ach={**MAXED,'gift':0},achSeen={**MAXED,'gift':0})
     pg,errs=mk(b,s);pg.click('[data-t=story]');pg.click('[data-sg=cl]');pg.click('[data-cl="Дарина"]');pg.wait_for_timeout(150)
     pg.locator('[data-gf="Дарина"]').click();pg.wait_for_timeout(200);a=st(pg)
-    ok('5th gift counts in stats and unlocks Щедра подруга (+10)',a['stats']['gift']==5 and a['ach']['gift']==1 and a['coins']==100-10+10);pg.context.close()
+    ok('5th gift counts in stats and unlocks Щедра подруга (+10)',a['stats']['gift']==5 and a['ach']['gift']==1 and a['coins']==100-14+10);pg.context.close()
     # ремонт нових полів
     s=base(stats={'merge':1,'gift':'x'},ach={'stash':9,'design':-1,'rows':2})
     pg,errs=mk(b,s);a=st(pg)
