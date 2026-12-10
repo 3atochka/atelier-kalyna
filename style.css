@@ -195,6 +195,17 @@ h1,h1 small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .av.face{background:none!important;overflow:hidden;padding:0}
 .av.face svg{width:100%;height:100%;display:block}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.seg.s3{grid-template-columns:repeat(3,1fr)}
+.seg.s3 button{font-size:13px;padding:0 2px}
+.mgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.mt{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border:1.5px solid var(--line);border-radius:12px;background:transparent;font:500 11px/1.15 var(--body);color:var(--mute);cursor:pointer}
+.mt .ico{position:relative;width:100%;aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font:600 18px var(--body)}
+.mt:not(.on) .item{filter:grayscale(1);opacity:.35}
+.mt.on{border-color:var(--gold);color:var(--chalk)}
+.mt.sel{outline:2px solid var(--chalk);outline-offset:1px}
+.mt.lk{opacity:.5}
+.mui{display:grid;gap:6px}
+.mui b{font:italic 600 20px/1.1 var(--display)}
 .seg button{position:relative;height:38px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font:600 14px var(--body);cursor:pointer;color:var(--mute)}
 .seg button.on{border-color:var(--gold);color:var(--chalk);background:rgba(243,193,63,.14)}
 .dot2{position:absolute;top:6px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--rose)}

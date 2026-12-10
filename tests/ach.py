@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg,errs=mk(b,base(stats=stats()))
     ok('no dot when nothing new',pg.locator('#dotC').is_hidden())
     pg.click('[data-t=coll]');pg.wait_for_timeout(200)
-    ok('collection has Items/Achievements switch',pg.locator('[data-cm]').count()==2 and pg.locator('[data-cm=it].on').count()==1)
+    ok('collection has Items/Achievements switch',pg.locator('[data-cm]').count()==3 and pg.locator('[data-cm=it].on').count()==1)
     pg.click('[data-cm=ach]');pg.wait_for_timeout(150)
     ok('16 achievement cards',pg.locator('.ac').count()==16)
     ok('title shows tiers earned',pg.locator('.sh h2').inner_text().startswith('Досягнення · 48 з 48'))
