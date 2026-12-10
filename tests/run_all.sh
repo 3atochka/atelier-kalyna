@@ -6,7 +6,7 @@ cd "$(dirname "$0")" || exit 1
 F="$(cd .. && pwd)/index.html"
 [ -n "$1" ] && F="$1"
 fail=0
-for t in regress features drag robust layout daily touch tabs clients ach series6 home growth tools skills; do
+for t in regress features drag robust layout daily touch tabs clients ach series6 home growth tools skills boxes; do
   printf '%-9s ' "$t"
   out=$(python3 -I "$t.py" "$F" 2>&1); rc=$?
   echo "$out" | grep -E "RESULT|LAYOUT PROBLEMS" | tail -1

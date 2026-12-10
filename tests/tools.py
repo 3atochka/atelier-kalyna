@@ -37,7 +37,7 @@ with sync_playwright() as p:
     ok('legacy save: tools 0/0',st(pg)['tools']=={'wand':0,'cut':0})
     ok('tools button visible, 28px, badge empty',pg.locator('#tools').is_visible() and pg.evaluate("document.getElementById('tools').getBoundingClientRect().width")>=28 and pg.inner_text('#tn')=='')
     opn(pg)
-    ok('sheet title and two cards',pg.locator('.sh h2').inner_text()=='Інструменти' and pg.locator('.trow').count()==2)
+    ok('sheet title and two cards',pg.locator('.sh h2').inner_text()=='Інструменти' and pg.locator('.trow:has([data-tu])').count()==2 and pg.locator('.trow').count()==5)
     ok('prices 1200 and 700 shown','1200' in pg.locator('[data-tb=wand]').inner_text() and '700' in pg.locator('[data-tb=cut]').inner_text())
     ok('use disabled with no selection + hint',pg.locator('[data-tu=wand]').is_disabled() and pg.locator('[data-tu=cut]').is_disabled() and 'Спершу обери' in pg.locator('.trow').first.inner_text())
     ok('buy disabled with 100 coins',pg.locator('[data-tb=wand]').is_disabled() and pg.locator('[data-tb=cut]').is_disabled())

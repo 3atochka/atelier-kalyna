@@ -75,7 +75,7 @@ function fresh(){
   const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
   [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
   g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
-  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0,pay:0,sharp:0},slot:0,seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0,tools:{wand:0,cut:0}};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0,pay:0,sharp:0},slot:0,seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0,box:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0,tools:{wand:0,cut:0}};
 }
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&GRIDS.includes(s.grid.length)&&Array.isArray(s.orders)&&s.mast;
 /* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
@@ -93,6 +93,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)flus
 window.addEventListener('pagehide',()=>{if(saveT)flush()});
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));return valid(s)?s:null}catch(e){return null}}
 const key=x=>x.c+'-'+x.l;
+const BOXES=[{n:'Малий сюрприз',c:300,L:[[4,70],[5,25],[6,5]]},{n:'Середній сюрприз',c:700,L:[[5,60],[6,30],[7,10]]},{n:'Великий сюрприз',c:1500,L:[[6,60],[7,40]]}];
+const BOXSVG='<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><rect x="8" y="22" width="32" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="5" y="15" width="38" height="8" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 15v27M24 15c-4-8-12-8-10-3 1.6 3.6 10 3 10 3zM24 15c4-8 12-8 10-3-1.6 3.6-10 3-10 3z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>';
 const TOOLSVG={wand:'<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><path d="M8 40L28 20" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M34 5l2.4 6.2L42.6 13.6l-6.2 2.4L34 22.2l-2.4-6.2L25.4 13.6l6.2-2.4z" fill="currentColor"/><circle cx="14" cy="14" r="2.2" fill="currentColor"/><circle cx="40" cy="36" r="2.2" fill="currentColor"/></svg>',cut:'<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><circle cx="14" cy="37" r="5.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="34" cy="37" r="5.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17.5 32.5L36 7M30.5 32.5L12 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>'};
 const tally=a=>{const m={};a.forEach(x=>{const k=key(x);m[k]=(m[k]||0)+1});return m};
 function mark(x){const k=key(x);if(S.seen[k])return false;S.seen[k]=1;return true}
@@ -383,6 +385,29 @@ function useTool(k){
   else{S.grid[sel]={c:a.c,l:a.l-1};S.grid[j]={c:a.c,l:a.l-1};pop.add(sel);msgT2='Ножиці розрізали: '+nmn+' → два предмети рівня '+(a.l-1)+'.'}
   const kept=Math.random()<S.mast.sharp*.06;if(!kept)S.tools[k]--;say(msgT2+(kept?' Гострі ножиці: інструмент уцілів.':''));pop.add(j);fxq.push({i:j,cols:[SC[serOf(a.c)],'#ffffff'],n:10});FX.play('spawn');save();return true;
 }
+/* Сундук-сюрприз: випадковий предмет високого рівня з уже відкритих серій, одразу на вільну клітинку поля. */
+function boxWhy(i){
+  const b=BOXES[i];if(!b)return 'Невідомий сундук.';
+  if(!S.grid.includes(null))return 'На полі немає вільного місця.';
+  if(S.coins<b.c)return 'Бракує монет.';
+  return '';
+}
+function rollBox(b){
+  const s=rnd(S.ser),side=Math.random()<SIDE?1:0,tot=b.L.reduce((a,x)=>a+x[1],0);
+  let r=Math.random()*tot,l=b.L[b.L.length-1][0],c=SERC[s][side];
+  for(const x of b.L){if(r<x[1]){l=x[0];break}r-=x[1]}
+  if(LEN(c)<l){const o=SERC[s][1-side];if(LEN(o)>LEN(c))c=o} /* беремо ланцюжок серії, де такий рівень існує */
+  return {c,l:Math.min(l,LEN(c))};
+}
+function openBox(i){
+  if(boxWhy(i))return false;
+  const b=BOXES[i],x=rollBox(b),free=[];S.grid.forEach((y,j)=>{if(!y)free.push(j)});
+  const j=free[rnd(free.length)];S.coins-=b.c;S.grid[j]=x;pop.add(j);
+  const fresh2=mark(x);S.stats.box=(S.stats.box||0)+1;
+  fxq.push({i:j,cols:[SC[serOf(x.c)],'#ffffff'],n:14,big:true});FX.play('coin');
+  say('Сюрприз: '+nm(x.c,x.l)+', рівень '+x.l+'!'+(fresh2?' Нова знахідка для колекції.':''));
+  save();return true;
+}
 function renderSell(){
   const a=sel!=null?S.grid[sel]:null;
   $('sellTxt').textContent=a&&!isGen(a)?`Продати +${sellVal(a.l)}`:'Продати';
@@ -454,7 +479,9 @@ function renderSheet(){
       +TL.map(([k,n,d,ic])=>{const why=toolWhy(k);
         return `<div class="hrow trow"><span class="tic">${ic}</span><div class="hi"><b>${n}</b><small>В запасі: ${S.tools[k]}</small></div><p class="twhy">${d}${why?' '+why:''}</p>`
           +`<button type="button" class="buy" data-tu="${k}"${why?' disabled':''}>Використати</button>`
-          +`<button type="button" class="buy" data-tb="${k}"${S.coins<TOOLC[k]?' disabled':''}>Купити · ${TOOLC[k]} <i class="coin"></i></button></div>`}).join('');
+          +`<button type="button" class="buy" data-tb="${k}"${S.coins<TOOLC[k]?' disabled':''}>Купити · ${TOOLC[k]} <i class="coin"></i></button></div>`}).join('')
+      +`<h3 class="bxh">Сундуки-сюрпризи</h3><p class="note">Випадковий предмет високого рівня з відкритих серій. Складніший сундук дає вищі рівні, але ціна завжди більша за вартість предмета.</p>`
+      +BOXES.map((b,i)=>{const why=boxWhy(i),lv=b.L.map(x=>x[0]);return `<div class="hrow trow"><span class="tic">${BOXSVG}</span><div class="hi"><b>${b.n}</b><small>Рівні ${lv[0]}–${lv[lv.length-1]}</small></div><p class="twhy">${b.L.map(x=>'рівень '+x[0]+': '+x[1]+'%').join(', ')}.${why&&why!=='Бракує монет.'?' '+why:''}</p><button type="button" class="buy" data-bx="${i}"${why?' disabled':''}>Відкрити · ${b.c} <i class="coin"></i></button></div>`}).join('');
   }else if(tab==='daily'){
     ensureDay();title='Завдання дня';
     const d=S.daily,st=streakNow(),nx=loginNext();
@@ -524,7 +551,7 @@ function repair(s){
   s.daily=dd&&typeof dd.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(dd.d)&&Array.isArray(dd.q)&&dd.q.length===3&&dd.q.every(okq)&&new Set(dd.q.map(q=>q.t)).size===3
     ?{d:dd.d,bonus:dd.bonus?1:0,all:dd.all?1:0,q:dd.q.map(q=>({t:q.t,n:q.n,p:Math.min(q.p,q.n),r:q.r,c:q.c?1:0}))}:null;
   const stt=s.stats&&typeof s.stats==='object'?s.stats:{};
-  s.stats={};['merge','spawn','sell','crown','vip','quest','streak','gift'].forEach(k=>{s.stats[k]=Math.min(num(stt[k],0),999999999)});
+  s.stats={};['merge','spawn','sell','crown','vip','quest','streak','gift','box'].forEach(k=>{s.stats[k]=Math.min(num(stt[k],0),999999999)});
   const oa=s.ach&&typeof s.ach==='object'?s.ach:{},os=s.achSeen&&typeof s.achSeen==='object'?s.achSeen:{};
   s.ach={};s.achSeen={};
   ACH.forEach(a=>{const t=Number.isInteger(oa[a.k])?Math.min(a.T.length,Math.max(0,oa[a.k])):0,w=Number.isInteger(os[a.k])?Math.min(t,Math.max(0,os[a.k])):0;s.ach[a.k]=t;s.achSeen[a.k]=w});
@@ -611,6 +638,8 @@ $('sheet').addEventListener('click',e=>{
     if(P.has(n)&&lvl(S.cli[n]||0)<3){const cost=giftCost(n);
       if(S.coins>=cost){S.coins-=cost;S.stats.gift++;const fr=bumpCli(n);markCli();say(fr||n+': «'+P.gift(n)+'! Дякую, мені дуже приємно.»');FX.play('coin');fxq.push({id:'coins',cols:GOLD,n:8});save();render()}}
     return}
+  const bx=e.target.closest('[data-bx]');
+  if(bx){if(openBox(+bx.dataset.bx)){closeSheet();render()}else{FX.play('no');renderSheet()}return}
   const tb=e.target.closest('[data-tb]');
   if(tb){const k=tb.dataset.tb;if(TOOLC[k]&&S.coins>=TOOLC[k]){S.coins-=TOOLC[k];S.tools[k]++;FX.play('coin');save();render()}return}
   const tu=e.target.closest('[data-tu]');
