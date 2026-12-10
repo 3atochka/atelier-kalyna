@@ -29,14 +29,14 @@ with sync_playwright() as p:
     # 1. вкладка
     pg,errs=mk(b,base())
     pg.click('[data-t=mast]');pg.wait_for_timeout(150)
-    ok('mastery opens on skills (upgrade cards present)',pg.locator('[data-m]').count()==2 and pg.locator('#room').count()==0)
+    ok('mastery opens on skills (upgrade cards present)',pg.locator('[data-m]').count()==4 and pg.locator('#room').count()==0)
     ok('switch has Навички/Ательє',pg.locator('[data-mm]').count()==2)
     pg.click('[data-mm=home]');pg.wait_for_timeout(150)
     ok('home tab shows the room and 6 slots',pg.locator('svg#room').count()==1 and pg.locator('.hrow:has([data-h])').count()==6)
     ok('bonus starts at +0%','+0%' in pg.locator('.hbonus').inner_text() and '36%' in pg.locator('.hbonus').inner_text())
     ok('all buy buttons disabled with 0 coins',pg.locator('[data-h]:not([disabled])').count()==0)
     pg.click('[data-mm=sk]');pg.wait_for_timeout(100)
-    ok('back to skills',pg.locator('[data-m]').count()==2 and pg.locator('#room').count()==0)
+    ok('back to skills',pg.locator('[data-m]').count()==4 and pg.locator('#room').count()==0)
     ok('no page errors (1)',errs==[]);pg.context.close()
     # 2. покупка
     pg,errs=mk(b,base(coins=250));home(pg)

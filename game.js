@@ -53,8 +53,11 @@ const STORY=[
 ];
 const MAST=[
  {k:'lucky',n:'Щасливий крій',d:'Додатковий шанс, що скриня видасть предмет 2 рівня.',step:6,base:80},
- {k:'twin',n:'Подвійна нитка',d:'Додатковий шанс, що скриня видасть одразу два предмети.',step:5,base:120}
+ {k:'twin',n:'Подвійна нитка',d:'Додатковий шанс, що скриня видасть одразу два предмети.',step:5,base:120},
+ {k:'pay',n:'Щедрі клієнти',d:'Клієнти платять більше за кожне замовлення.',step:3,base:100},
+ {k:'sharp',n:'Гострі ножиці',d:'Шанс, що чарівна паличка чи ножиці не витратяться після застосування.',step:6,base:150}
 ];
+const SLOTC=1500,ordN=()=>3+(S&&S.slot?1:0);
 const MAXR=5;
 
 let S,sel=null,drag=null,ghost=null,tab=null,collS=0,msg='',msgT=null,confirmReset=false,pendImp=null,setNote='',storyTab='ch',cliOpen=null,collMode='it',achFresh=new Set(),mastMode='sk',stashNote='';
@@ -72,7 +75,7 @@ function fresh(){
   const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
   [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
   g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
-  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0,tools:{wand:0,cut:0}};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0,pay:0,sharp:0},slot:0,seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0,tools:{wand:0,cut:0}};
 }
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&GRIDS.includes(s.grid.length)&&Array.isArray(s.orders)&&s.mast;
 /* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
@@ -125,8 +128,9 @@ function vipOrder(){
 const vipReward=o=>Math.round(reward(o)*1.5);
 let lastVip=null;
 const homeBonus=()=>H.BONUS_STEP*H.HOME.reduce((a,x)=>a+((S.home&&S.home[x.k])||0),0); /* % до нагороди від декору ательє */
+const payBonus=()=>3*((S.mast&&S.mast.pay)||0); /* % до нагороди від навички «Щедрі клієнти» */
 const rankBonus=()=>H.RANK[Math.min(3,Math.max(0,(S.rank|0)))].bonus; /* % до нагороди від ступеня ательє */
-const reward=o=>Math.round(o.need.reduce((a,n)=>a+3*2**(n.l-1),0)*(1+(homeBonus()+rankBonus())/100));
+const reward=o=>Math.round(o.need.reduce((a,n)=>a+3*2**(n.l-1),0)*(1+(homeBonus()+rankBonus()+payBonus())/100));
 const have=()=>tally(S.grid.filter(Boolean));
 function canServe(o){
   const h=have(),u=tally(o.need);
@@ -374,10 +378,10 @@ function toolWhy(k){
 }
 function useTool(k){
   if(!TOOLC[k]||toolWhy(k))return false;
-  const a=S.grid[sel],j=nearFree(sel),nmn=nm(a.c,a.l);
-  if(k==='wand'){S.grid[j]={c:a.c,l:a.l};say('Паличка подвоїла: '+nmn+'.')}
-  else{S.grid[sel]={c:a.c,l:a.l-1};S.grid[j]={c:a.c,l:a.l-1};pop.add(sel);say('Ножиці розрізали: '+nmn+' → два предмети рівня '+(a.l-1)+'.')}
-  S.tools[k]--;pop.add(j);fxq.push({i:j,cols:[SC[serOf(a.c)],'#ffffff'],n:10});FX.play('spawn');save();return true;
+  const a=S.grid[sel],j=nearFree(sel),nmn=nm(a.c,a.l);let msgT2='';
+  if(k==='wand'){S.grid[j]={c:a.c,l:a.l};msgT2='Паличка подвоїла: '+nmn+'.'}
+  else{S.grid[sel]={c:a.c,l:a.l-1};S.grid[j]={c:a.c,l:a.l-1};pop.add(sel);msgT2='Ножиці розрізали: '+nmn+' → два предмети рівня '+(a.l-1)+'.'}
+  const kept=Math.random()<S.mast.sharp*.06;if(!kept)S.tools[k]--;say(msgT2+(kept?' Гострі ножиці: інструмент уцілів.':''));pop.add(j);fxq.push({i:j,cols:[SC[serOf(a.c)],'#ffffff'],n:10});FX.play('spawn');save();return true;
 }
 function renderSell(){
   const a=sel!=null?S.grid[sel]:null;
@@ -477,7 +481,7 @@ function renderSheet(){
       const rk=Math.min(3,S.rank|0),nr=H.RANK[rk+1];
       const rkCard=nr?`<div class="hrow rankc"><div class="hi"><b>${H.RANK[rk].n}</b><small>ступінь · далі «${nr.n}»: +${nr.bonus}%</small></div><p class="rkneed">${S.served>=nr.served?'Клієнтів достатньо.':`Потрібно ${nr.served} клієнтів (ще ${nr.served-S.served}).`}</p><button type="button" class="buy" data-rk="1"${S.served<nr.served||S.coins<nr.cost?' disabled':''}>Підвищити до «${nr.n}» · ${nr.cost} <i class="coin"></i></button></div>`
         :`<div class="hrow rankc"><div class="hi"><b>${H.RANK[rk].n}</b><small>найвищий ступінь</small></div></div>`;
-      body=mseg+H.room(S.home,S.rank)+rkCard+`<p class="hbonus">Бонус до нагороди за клієнтів: <b>+${homeBonus()+rankBonus()}%</b><br><span>Декор: +${homeBonus()}% із ${H.HOME.length*3*H.BONUS_STEP}%. Ступінь: +${rankBonus()}%.</span></p>`
+      body=mseg+H.room(S.home,S.rank)+rkCard+`<p class="hbonus">Бонус до нагороди за клієнтів: <b>+${homeBonus()+rankBonus()+payBonus()}%</b><br><span>Декор: +${homeBonus()}% із ${H.HOME.length*3*H.BONUS_STEP}%. Ступінь: +${rankBonus()}%.${payBonus()?` Навичка: +${payBonus()}%.`:''}</span></p>`
         +H.HOME.map(x=>{
           const t=S.home[x.k]||0,max=t>=3,cost=x.cost[t];
           return `<div class="hrow"><div class="hi"><b>${x.n}</b><small>${x.names[t]}</small></div><div class="rank">${[0,1,2].map(i=>`<b class="${i<t?'on':''}"></b>`).join('')}</div><button type="button" class="buy" data-h="${x.k}"${max||S.coins<cost?' disabled':''}>${max?'Готово':`${x.names[t+1]} · ${cost} <i class="coin"></i>`}</button></div>`;
@@ -485,7 +489,7 @@ function renderSheet(){
     }else body=mseg+MAST.map(m=>{
       const r=S.mast[m.k],cost=m.base*2**r,max=r>=MAXR;
       return `<div class="ms"><h3>${m.n}</h3><p>${m.d}</p><div class="rank">${Array.from({length:MAXR},(_,i)=>`<b class="${i<r?'on':''}"></b>`).join('')}<span>&nbsp;Бонус: ${r*m.step}%</span></div><button type="button" class="buy" data-m="${m.k}"${max||S.coins<cost?' disabled':''}>${max?'Максимум':`Покращити · ${cost} <i class="coin"></i>`}</button></div>`;
-    }).join('');
+    }).join('')+`<div class="ms"><h3>Четвертий слот замовлень</h3><p>Ще одна клієнтка чекає одночасно: більше замовлень під рукою.</p><button type="button" class="buy" data-sl="1"${S.slot||S.coins<SLOTC?' disabled':''}>${S.slot?'Куплено':`Відкрити · ${SLOTC} <i class="coin"></i>`}</button></div>`;
   }
   $('sheet').innerHTML=`<div class="sh"><h2>${title}</h2><button type="button" class="x" id="closeX">Закрити</button></div>${body}`;
 }
@@ -509,9 +513,9 @@ function repair(s){
     });
   }
   s.ser=Math.min(SER.length,Math.max(3,Number.isInteger(s.ser)?s.ser:3));
-  s.mast={lucky:Math.min(MAXR,num(s.mast&&s.mast.lucky,0)),twin:Math.min(MAXR,num(s.mast&&s.mast.twin,0))};
+  const om=s.mast&&typeof s.mast==='object'?s.mast:{};s.mast={};MAST.forEach(m=>{s.mast[m.k]=Math.min(MAXR,num(om[m.k],0))});s.slot=num(s.slot,0)>0?1:0;
   s.orders=s.orders.filter(o=>o&&typeof o.name==='string'&&o.name.length>0&&Array.isArray(o.need)&&o.need.length>0&&o.need.every(n=>it(n)&&!CH[n.c].gen&&serOf(n.c)<s.ser))
-    .slice(0,3).map(o=>({name:o.name.slice(0,24),need:o.need.map(n=>({c:n.c,l:n.l}))}));
+    .slice(0,3+s.slot).map(o=>({name:o.name.slice(0,24),need:o.need.map(n=>({c:n.c,l:n.l}))}));
   const sn={};if(s.seen&&typeof s.seen==='object')Object.keys(s.seen).forEach(k=>{const m=/^(\d+)-(\d+)$/.exec(k);if(m&&it({c:+m[1],l:+m[2]}))sn[k]=1});
   s.seen=sn;
   const cl={},cs={};P.names.forEach(n=>{const a=s.cli&&s.cli[n],b=s.cliSeen&&s.cliSeen[n];if(Number.isInteger(a)&&a>0)cl[n]=Math.min(a,99999);if(Number.isInteger(b)&&b>0)cs[n]=Math.min(b,3)});
@@ -536,10 +540,11 @@ function sane(s){
   if(!valid(s))return false;
   const it=x=>x&&Number.isInteger(x.c)&&x.c>=0&&x.c<CH.length&&Number.isInteger(x.l)&&x.l>=1&&x.l<=LEN(x.c);
   return s.grid.every(x=>x===null||it(x))&&s.orders.every(o=>o&&Array.isArray(o.need)&&o.need.length>0&&o.need.every(it))
-    &&s.orders.length<=3&&s.orders.every(o=>typeof o.name==='string'&&o.name.length>0&&o.name.length<=24)
+    &&s.orders.length<=3+(s.slot===1?1:0)&&s.orders.every(o=>typeof o.name==='string'&&o.name.length>0&&o.name.length<=24)
     &&Number.isInteger(s.ser)&&s.ser>=3&&s.ser<=SER.length
     &&Number.isFinite(s.coins)&&s.coins>=0&&Number.isFinite(s.served)&&s.served>=0
-    &&['lucky','twin'].every(k=>Number.isInteger(s.mast[k])&&s.mast[k]>=0&&s.mast[k]<=MAXR);
+    &&['lucky','twin'].every(k=>Number.isInteger(s.mast[k])&&s.mast[k]>=0&&s.mast[k]<=MAXR)
+    &&['pay','sharp'].every(k=>s.mast[k]===undefined||(Number.isInteger(s.mast[k])&&s.mast[k]>=0&&s.mast[k]<=MAXR))&&(s.slot===undefined||s.slot===0||s.slot===1);
 }
 async function exportSave(){
   flush();
@@ -610,6 +615,8 @@ $('sheet').addEventListener('click',e=>{
   if(tb){const k=tb.dataset.tb;if(TOOLC[k]&&S.coins>=TOOLC[k]){S.coins-=TOOLC[k];S.tools[k]++;FX.play('coin');save();render()}return}
   const tu=e.target.closest('[data-tu]');
   if(tu){if(useTool(tu.dataset.tu)){closeSheet();render()}else{FX.play('no');renderSheet()}return}
+  const sl=e.target.closest('[data-sl]');
+  if(sl){if(!S.slot&&S.coins>=SLOTC){S.coins-=SLOTC;S.slot=1;S.orders.push(makeOrder());FX.play('coin');say('Відкрито четвертий слот замовлень.');save();render()}return}
   const sb=e.target.closest('[data-sb]');
   if(sb){const c=STASHC[S.sn];
     if(S.sn<SMAX&&S.coins>=c){S.coins-=c;S.sn++;stashNote='';FX.play('coin');fxq.push({id:'stash',cols:GOLD,n:10});say('Нова клітинка в коморі: '+S.sn+' з '+SMAX+'.');save();render()}
@@ -739,7 +746,7 @@ function start(d){
   S.chap=CHAP.filter(t=>t<=S.served).length;
   S.grid.forEach(x=>x&&mark(x));
   unlockSeries();
-  while(S.orders.length<3)S.orders.push(makeOrder());
+  while(S.orders.length<ordN())S.orders.push(makeOrder());
   render();
 }
 const hot=window.claude&&window.claude.hot;

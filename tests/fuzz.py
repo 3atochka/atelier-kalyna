@@ -13,7 +13,7 @@ def check(pg,tag):
     for x in g:
         if x is not None and not(0<=x['c']<15 and 1<=x['l']<=LEN[x['c']]):bad.append((tag,'bad item',x))
     if not(isinstance(s['coins'],int) and s['coins']>=0):bad.append((tag,'coins',s['coins']))
-    if len(s['orders'])!=3:bad.append((tag,'orders',len(s['orders'])))
+    if len(s['orders'])!=3+(1 if s.get('slot') else 0):bad.append((tag,'orders',len(s['orders'])))
     for o in s['orders']:
         if not o['need'] or any(not(0<=n['c']<2*s['ser'] and 1<=n['l']<=LEN[n['c']]) for n in o['need']):bad.append((tag,'order need',o))
     if not(3<=s['ser']<=5):bad.append((tag,'ser',s['ser']))
