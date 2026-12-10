@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const N=6,SIZE=42,KEY='atelier-kalyna-v3';
 /* Поле завжди 7 рядів по 6 клітинок. Додаткові клітинки купуються у коморі (STASHC). GRIDS з 48 і 54 клітинок лишились лише для міграції збережень v24–v25. */
-const GRIDS=[SIZE,SIZE+N,SIZE+2*N],STASHC=[80,110,150,200,260,330,420,520,640,780,940,1100],SMAX=12,ROWREF=[0,400,1600];
+const GRIDS=[SIZE,SIZE+N,SIZE+2*N],STASHC=[80,110,150,200,260,330,420,520,640,780,940,1100],SMAX=12,ROWREF=[0,400,1600],TOOLC={wand:1200,cut:700};
 
 /* ---------- дані: серії, ланцюжки, предмети ---------- */
 const SER=['Краса','Мода','Дарунки','Кав’ярня','Море','Книги'];
@@ -72,7 +72,7 @@ function fresh(){
   const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
   [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
   g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
-  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0,tools:{wand:0,cut:0}};
 }
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&GRIDS.includes(s.grid.length)&&Array.isArray(s.orders)&&s.mast;
 /* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
@@ -90,6 +90,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)flus
 window.addEventListener('pagehide',()=>{if(saveT)flush()});
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));return valid(s)?s:null}catch(e){return null}}
 const key=x=>x.c+'-'+x.l;
+const TOOLSVG={wand:'<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><path d="M8 40L28 20" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M34 5l2.4 6.2L42.6 13.6l-6.2 2.4L34 22.2l-2.4-6.2L25.4 13.6l6.2-2.4z" fill="currentColor"/><circle cx="14" cy="14" r="2.2" fill="currentColor"/><circle cx="40" cy="36" r="2.2" fill="currentColor"/></svg>',cut:'<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><circle cx="14" cy="37" r="5.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="34" cy="37" r="5.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17.5 32.5L36 7M30.5 32.5L12 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>'};
 const tally=a=>{const m={};a.forEach(x=>{const k=key(x);m[k]=(m[k]||0)+1});return m};
 function mark(x){const k=key(x);if(S.seen[k])return false;S.seen[k]=1;return true}
 
@@ -357,7 +358,26 @@ function renderStatus(){
   const t=msg||(a
     ?`${nm(a.c,a.l)} · ${SER[serOf(a.c)]}, рівень ${a.l} з ${LEN(a.c)}. ${a.l===LEN(a.c)?'Найвищий рівень: для замовлень або на продаж.':'Торкнись такого самого, щоб обʼєднати.'}`
     :S.served<3?'Торкнись скрині, щоб отримати предмет. Однакові предмети перетягуй один на одного.':'Торкнись предмета, щоб побачити назву.');
-  $('st').textContent=t;$('free').textContent=`Вільно: ${free}`;$('stash').textContent=S.sn?`Комора ${S.stash.filter(Boolean).length}/${S.sn}`:'Комора';
+  $('st').textContent=t;$('free').textContent=`Вільно: ${free}`;$('tn').textContent=S.tools.wand+S.tools.cut||'';$('stash').textContent=S.sn?`Комора ${S.stash.filter(Boolean).length}/${S.sn}`:'Комора';
+}
+/* ---------- інструменти: чарівна паличка (копія предмета) і ножиці (розрізати на два предмети рівнем нижче) ---------- */
+function nearFree(i){const r0=Math.floor(i/N),c0=i%N;let best=-1,bd=1e9;
+  S.grid.forEach((x,j)=>{if(!x){const d=Math.abs(Math.floor(j/N)-r0)+Math.abs(j%N-c0)+Math.random()*.9;if(d<bd){bd=d;best=j}}});return best}
+function toolWhy(k){
+  const a=sel!=null?S.grid[sel]:null;
+  if(!a)return 'Спершу обери предмет на полі.';
+  if(isGen(a))return 'До скринь інструмент не застосовується.';
+  if(k==='cut'&&a.l<2)return 'Предмет першого рівня розрізати не можна.';
+  if(!S.grid.includes(null))return 'На полі немає вільного місця.';
+  if(!(S.tools[k]>0))return 'У запасі немає: купи.';
+  return '';
+}
+function useTool(k){
+  if(!TOOLC[k]||toolWhy(k))return false;
+  const a=S.grid[sel],j=nearFree(sel),nmn=nm(a.c,a.l);
+  if(k==='wand'){S.grid[j]={c:a.c,l:a.l};say('Паличка подвоїла: '+nmn+'.')}
+  else{S.grid[sel]={c:a.c,l:a.l-1};S.grid[j]={c:a.c,l:a.l-1};pop.add(sel);say('Ножиці розрізали: '+nmn+' → два предмети рівня '+(a.l-1)+'.')}
+  S.tools[k]--;pop.add(j);fxq.push({i:j,cols:[SC[serOf(a.c)],'#ffffff'],n:10});FX.play('spawn');save();return true;
 }
 function renderSell(){
   const a=sel!=null?S.grid[sel]:null;
@@ -422,6 +442,15 @@ function renderSheet(){
     }).join('');
     body=`<p class="note">${S.sn?`Зайнято ${used} з ${S.sn}. Клітинок можна купити до ${SMAX}.`:'Клітинок поки немає: купи першу.'} Предмети в коморі не беруть участі в замовленнях.</p>`
       +`<div class="sgrid">${cells}</div><p class="sinfo" role="status">${stashNote||info}</p>`;
+  }else if(tab==='tools'){
+    title='Інструменти';
+    const a=sel!=null?S.grid[sel]:null;
+    const TL=[['wand','Чарівна паличка','Подвоює вибраний предмет: поруч зʼявляється така сама копія.',TOOLSVG.wand],['cut','Ножиці','Розрізають вибраний предмет на два предмети рівнем нижче.',TOOLSVG.cut]];
+    body=`<p class="note">${a?`Вибрано: ${nm(a.c,a.l)}, рівень ${a.l}.`:'Обери предмет на полі, потім відкрий інструменти.'} Інструменти дорогі, а перетворений предмет лишається на полі.</p>`
+      +TL.map(([k,n,d,ic])=>{const why=toolWhy(k);
+        return `<div class="hrow trow"><span class="tic">${ic}</span><div class="hi"><b>${n}</b><small>В запасі: ${S.tools[k]}</small></div><p class="twhy">${d}${why?' '+why:''}</p>`
+          +`<button type="button" class="buy" data-tu="${k}"${why?' disabled':''}>Використати</button>`
+          +`<button type="button" class="buy" data-tb="${k}"${S.coins<TOOLC[k]?' disabled':''}>Купити · ${TOOLC[k]} <i class="coin"></i></button></div>`}).join('');
   }else if(tab==='daily'){
     ensureDay();title='Завдання дня';
     const d=S.daily,st=streakNow(),nx=loginNext();
@@ -498,6 +527,7 @@ function repair(s){
   const hm=s.home&&typeof s.home==='object'?s.home:{};
   s.home={};H.HOME.forEach(x=>{s.home[x.k]=Math.min(3,num(hm[x.k],0))});
   s.rank=Math.min(3,num(s.rank,0));
+  const tl=s.tools&&typeof s.tools==='object'?s.tools:{};s.tools={wand:Math.min(99,num(tl.wand,0)),cut:Math.min(99,num(tl.cut,0))};
   const sk=s.streak;s.streak=sk&&Number.isInteger(sk.n)&&sk.n>=0&&sk.n<=9999&&typeof sk.last==='string'&&/^(\d{4}-\d\d-\d\d)?$/.test(sk.last)?{n:sk.n,last:sk.last}:{n:0,last:''};
 }
 
@@ -543,6 +573,7 @@ $('orders').addEventListener('click',e=>{
 });
 $('sell').addEventListener('click',()=>{if(sel!=null&&S.grid[sel]){sellAt(sel);render()}else say('Обери предмет або перетягни його сюди.')});
 $('stash').addEventListener('click',()=>openSheet('stash'));
+$('tools').addEventListener('click',()=>openSheet('tools'));
 document.querySelector('.bar').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)openSheet(b.dataset.t)});
 $('back').addEventListener('click',closeSheet);
 $('gear').addEventListener('click',()=>{pendImp=null;setNote='';openSheet('set')});
@@ -575,6 +606,10 @@ $('sheet').addEventListener('click',e=>{
     if(P.has(n)&&lvl(S.cli[n]||0)<3){const cost=giftCost(n);
       if(S.coins>=cost){S.coins-=cost;S.stats.gift++;const fr=bumpCli(n);markCli();say(fr||n+': «'+P.gift(n)+'! Дякую, мені дуже приємно.»');FX.play('coin');fxq.push({id:'coins',cols:GOLD,n:8});save();render()}}
     return}
+  const tb=e.target.closest('[data-tb]');
+  if(tb){const k=tb.dataset.tb;if(TOOLC[k]&&S.coins>=TOOLC[k]){S.coins-=TOOLC[k];S.tools[k]++;FX.play('coin');save();render()}return}
+  const tu=e.target.closest('[data-tu]');
+  if(tu){if(useTool(tu.dataset.tu)){closeSheet();render()}else{FX.play('no');renderSheet()}return}
   const sb=e.target.closest('[data-sb]');
   if(sb){const c=STASHC[S.sn];
     if(S.sn<SMAX&&S.coins>=c){S.coins-=c;S.sn++;stashNote='';FX.play('coin');fxq.push({id:'stash',cols:GOLD,n:10});say('Нова клітинка в коморі: '+S.sn+' з '+SMAX+'.');save();render()}

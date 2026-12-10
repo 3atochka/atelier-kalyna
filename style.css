@@ -83,6 +83,16 @@ h1 small{display:block;font:500 12px/1.2 var(--body);letter-spacing:.04em;color:
 #st{flex:1}
 #free{white-space:nowrap}
 .sr{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.sbtn{display:flex;align-items:center;gap:8px}
+#tools{position:relative;width:28px;height:28px;padding:0;border-radius:50%;border:1.5px solid var(--gold);background:transparent;color:var(--gold);display:grid;place-items:center;cursor:pointer}
+#tools i{position:absolute;top:-6px;right:-6px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--rose);color:#fff;font:700 10px/15px var(--body);text-align:center;font-style:normal;box-sizing:border-box}
+#tools i:empty{display:none}
+.tic{width:44px;height:44px;flex:none;color:var(--gold);display:grid;place-items:center;border:1.5px solid var(--line);border-radius:12px}
+.trow{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center}
+.trow .tic{grid-row:span 2}
+.trow .buy{grid-column:1/-1}
+.twhy{margin:0;color:var(--mute);font-size:12.5px}
+
 #stash{height:28px;padding:0 12px;border-radius:14px;border:1.5px solid var(--gold);background:transparent;color:var(--gold);font:600 12.5px var(--body);cursor:pointer;white-space:nowrap}
 
 .bar{display:grid;grid-template-columns:1.1fr .95fr 1fr 1.25fr;gap:8px;margin-top:auto}
