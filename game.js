@@ -58,6 +58,8 @@ const MAST=[
  {k:'sharp',n:'Гострі ножиці',d:'Шанс, що чарівна паличка чи ножиці не витратяться після застосування.',step:6,base:150}
 ];
 const MUCH=SERC.flat(),MUF=n=>100+60*n,MUPCT=1; /* музей: по одному експонату на ланцюжок, плата зростає, кожен дає +1% до нагород */
+/* реклама: одна кампанія за раз; діє на наступних cl клієнтів, додає pct% до нагороди */
+const ADS=[{name:'Афіша',cost:400,cl:10,pct:30},{name:'Реклама в мережі',cost:900,cl:15,pct:40},{name:'Велика кампанія',cost:1500,cl:20,pct:50}];
 const SLOTC=1500,ordN=()=>3+(S&&S.slot?1:0);
 const MAXR=5;
 
@@ -76,7 +78,7 @@ function fresh(){
   const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
   [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
   g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
-  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0,pay:0,sharp:0},slot:0,mus:[],seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0,box:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0,tools:{wand:0,cut:0}};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0,pay:0,sharp:0},slot:0,mus:[],ad:null,seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0,box:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0,tools:{wand:0,cut:0}};
 }
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&GRIDS.includes(s.grid.length)&&Array.isArray(s.orders)&&s.mast;
 /* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
@@ -132,9 +134,10 @@ const vipReward=o=>Math.round(reward(o)*1.5);
 let lastVip=null;
 const homeBonus=()=>H.BONUS_STEP*H.HOME.reduce((a,x)=>a+((S.home&&S.home[x.k])||0),0); /* % до нагороди від декору ательє */
 const payBonus=()=>3*((S.mast&&S.mast.pay)||0); /* % до нагороди від навички «Щедрі клієнти» */
+const adBonus=()=>S.ad&&ADS[S.ad.t]?ADS[S.ad.t].pct:0; /* % до нагороди, поки діє рекламна кампанія */
 const museumBonus=()=>MUPCT*((S.mus&&S.mus.length)||0); /* % до нагороди від експонатів музею */
 const rankBonus=()=>H.RANK[Math.min(3,Math.max(0,(S.rank|0)))].bonus; /* % до нагороди від ступеня ательє */
-const reward=o=>Math.round(o.need.reduce((a,n)=>a+3*2**(n.l-1),0)*(1+(homeBonus()+rankBonus()+payBonus()+museumBonus())/100));
+const reward=o=>Math.round(o.need.reduce((a,n)=>a+3*2**(n.l-1),0)*(1+(homeBonus()+rankBonus()+payBonus()+museumBonus()+adBonus())/100));
 const have=()=>tally(S.grid.filter(Boolean));
 function canServe(o){
   const h=have(),u=tally(o.need);
@@ -216,7 +219,7 @@ const giftCost=n=>14+6*(S.cli[n]||0);
 function serve(oi){
   const vip=oi==='vip',o=vip?vipOrder():S.orders[oi];if(!o||!canServe(o))return;
   o.need.forEach(n=>{const i=S.grid.findIndex(x=>x&&x.c===n.c&&x.l===n.l);S.grid[i]=null});
-  const r=vip?vipReward(o):reward(o);S.coins+=r;S.served++;if(vip)S.stats.vip++;if(!vip)S.orders[oi]=makeOrder();
+  const r=vip?vipReward(o):reward(o);S.coins+=r;S.served++;let adEnd=false;if(S.ad){S.ad.n--;if(S.ad.n<=0){S.ad=null;adEnd=true}}if(vip)S.stats.vip++;if(!vip)S.orders[oi]=makeOrder();
   const who=!vip&&P.has(o.name)?o.name:null;let fr='';
   if(who)fr=bumpCli(who);
   if(sel!=null&&!S.grid[sel])sel=null;
@@ -224,6 +227,7 @@ function serve(oi){
   S.chap=Math.max(S.chap,nc);
   if(ns)say(ns);else if(fr)say(fr);else if(newCh)say('Відкрилась нова глава історії.');
   else say(who?who+': «'+P.get(who).thanks[S.cli[who]%3]+'» +'+r+' монет.':'Замовлення виконано: +'+r+' монет.');
+  if(adEnd&&!ns&&!fr&&!newCh)say('Реклама закінчилась. Останнє замовлення: +'+r+' монет.');
   FX.play('serve');fxq.push({id:'coins',cols:GOLD,n:12});progress('serve',1);
   save();render();
 }
@@ -330,7 +334,7 @@ function itemHTML(c,l,extra){
   const n=LEN(c),max=l===n,gen=CH[c].gen,k=serOf(c);
   return `<div class="${cls('item',max&&'max',gen&&'chest',extra)}" style="--c:${SC[k]};--p:${14+Math.round(26*l/n)}">${gen?'':`<i class="sb">${EMB[k]}</i>`}${icon(c,l)}<i class="pips">${'<b></b>'.repeat(l)}</i>${max?CROWN:''}${gen?'<i class="tapb">+</i>':''}</div>`;
 }
-function renderHeader(){$('served').textContent=`Обслужено клієнтів: ${S.served}`;$('coins').textContent=S.coins}
+function renderHeader(){$('served').textContent=S.ad?`Обслужено: ${S.served} · реклама ще ${S.ad.n}`:`Обслужено клієнтів: ${S.served}`;$('coins').textContent=S.coins}
 function chip(n,ok){
   const t=`${nm(n.c,n.l)}, рівень ${n.l}`;
   return `<div class="${cls('mini',ok&&'ok')}" title="${t}" aria-label="${t}${ok?', є на вітрині':''}">${itemHTML(n.c,n.l)}</div>`;
@@ -526,8 +530,13 @@ function renderSheet(){
       +`<button type="button" class="${cls('rst',confirmReset&&'sure')}" id="rst">${confirmReset?'Точно? Увесь прогрес зникне':'Почати гру заново'}</button></div><p class="ver">Версія гри: ${window.BUILD||'локальна'}</p>`;
   }else{
     title='Майстерність';
-    const mseg=`<div class="seg" role="tablist">${[['sk','Навички'],['home','Ательє']].map(([k,t])=>`<button type="button" role="tab" aria-selected="${mastMode===k}" class="${cls(mastMode===k&&'on')}" data-mm="${k}">${t}</button>`).join('')}</div>`;
-    if(mastMode==='home'){
+    const mseg=`<div class="seg s3" role="tablist">${[['sk','Навички'],['home','Ательє'],['ad','Реклама']].map(([k,t])=>`<button type="button" role="tab" aria-selected="${mastMode===k}" class="${cls(mastMode===k&&'on')}" data-mm="${k}">${t}</button>`).join('')}</div>`;
+    if(mastMode==='ad'){
+      const act=S.ad&&ADS[S.ad.t];
+      body=mseg+`<p class="note">Реклама приводить щедрих клієнтів: наступні замовлення оплачуються більше, а ціни на картках одразу зростають. Одночасно діє одна кампанія.</p>`
+        +(act?`<div class="hrow rankc adnow"><div class="hi"><b>Діє: ${act.name}</b><small>+${act.pct}% до нагород</small></div><p class="rkneed">Ще клієнтів: ${S.ad.n} з ${act.cl}.</p></div>`:'')
+        +ADS.map((a,i)=>`<div class="hrow"><div class="hi"><b>${a.name}</b><small>${a.cl} клієнтів · +${a.pct}%</small></div><button type="button" class="buy" data-ad="${i}"${S.ad||S.coins<a.cost?' disabled':''}>Запустити · ${a.cost} <i class="coin"></i></button></div>`).join('');
+    }else if(mastMode==='home'){
       const rk=Math.min(3,S.rank|0),nr=H.RANK[rk+1];
       const rkCard=nr?`<div class="hrow rankc"><div class="hi"><b>${H.RANK[rk].n}</b><small>ступінь · далі «${nr.n}»: +${nr.bonus}%</small></div><p class="rkneed">${S.served>=nr.served?'Клієнтів достатньо.':`Потрібно ${nr.served} клієнтів (ще ${nr.served-S.served}).`}</p><button type="button" class="buy" data-rk="1"${S.served<nr.served||S.coins<nr.cost?' disabled':''}>Підвищити до «${nr.n}» · ${nr.cost} <i class="coin"></i></button></div>`
         :`<div class="hrow rankc"><div class="hi"><b>${H.RANK[rk].n}</b><small>найвищий ступінь</small></div></div>`;
@@ -566,6 +575,7 @@ function repair(s){
   const om=s.mast&&typeof s.mast==='object'?s.mast:{};s.mast={};MAST.forEach(m=>{s.mast[m.k]=Math.min(MAXR,num(om[m.k],0))});s.slot=num(s.slot,0)>0?1:0;
   s.orders=s.orders.filter(o=>o&&typeof o.name==='string'&&o.name.length>0&&Array.isArray(o.need)&&o.need.length>0&&o.need.every(n=>it(n)&&!CH[n.c].gen&&serOf(n.c)<s.ser))
     .slice(0,3+s.slot).map(o=>({name:o.name.slice(0,24),need:o.need.map(n=>({c:n.c,l:n.l}))}));
+  const ad=s.ad;s.ad=ad&&typeof ad==='object'&&Number.isInteger(ad.t)&&ADS[ad.t]&&Number.isInteger(ad.n)&&ad.n>0&&ad.n<=ADS[ad.t].cl?{t:ad.t,n:ad.n}:null;
   s.mus=[...new Set(Array.isArray(s.mus)?s.mus.filter(c=>MUCH.includes(c)):[])];
   const sn={};if(s.seen&&typeof s.seen==='object')Object.keys(s.seen).forEach(k=>{const m=/^(\d+)-(\d+)$/.exec(k);if(m&&it({c:+m[1],l:+m[2]}))sn[k]=1});
   s.seen=sn;
@@ -691,7 +701,9 @@ $('sheet').addEventListener('click',e=>{
     if(nr&&S.served>=nr.served&&S.coins>=nr.cost){S.coins-=nr.cost;S.rank=r0+1;FX.play('coin');fxq.push({id:'room',cols:GOLD,n:18});say('Ательє піднялось: «'+nr.n+'». Нагороди +'+nr.bonus+'%.');save();render()}
     return}
   const mm=e.target.closest('[data-mm]');
-  if(mm){mastMode=mm.dataset.mm==='home'?'home':'sk';renderSheet();return}
+  if(mm){mastMode=mm.dataset.mm==='home'?'home':mm.dataset.mm==='ad'?'ad':'sk';renderSheet();return}
+  const adb=e.target.closest('[data-ad]');
+  if(adb){const a=ADS[+adb.dataset.ad];if(a&&!S.ad&&S.coins>=a.cost){S.coins-=a.cost;S.ad={t:+adb.dataset.ad,n:a.cl};FX.play('coin');fxq.push({id:'coins',cols:GOLD,n:10});say('Реклама запущена: «'+a.name+'», +'+a.pct+'% на '+a.cl+' клієнтів.');save();render()}return}
   const hb=e.target.closest('[data-h]');
   if(hb){const d=H.HOME.find(x=>x.k===hb.dataset.h);
     if(d){const t=S.home[d.k]||0,cost=d.cost[t];
