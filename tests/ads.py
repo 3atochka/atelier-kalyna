@@ -33,7 +33,7 @@ with sync_playwright() as p:
     G=[item(0,3)]+[None]*41
     # ---------- вкладка і покупка ----------
     pg,errs=mk(b,base(coins=399,ser=6));adtab(pg)
-    ok('switch has 3 buttons and Реклама is on',pg.locator('[data-mm]').count()==3 and pg.locator('[data-mm=ad].on').count()==1)
+    ok('switch has 4 buttons and Реклама is on',pg.locator('[data-mm]').count()==4 and pg.locator('[data-mm=ad].on').count()==1)
     ok('three campaigns with prices 400/900/1500',[int(''.join(c for c in pg.locator('[data-ad="%d"]'%i).inner_text() if c.isdigit())) for i in range(3)]==[400,900,1500])
     ok('all disabled with 399 coins',all(pg.locator('[data-ad="%d"]'%i).is_disabled() for i in range(3)))
     pg.locator('[data-ad="0"]').click(force=True);pg.wait_for_timeout(100);a=st(pg)

@@ -82,11 +82,35 @@ function sign(rk){
   const st=[['#8a5430','#f6e2a0'],['#b8923a','#fff6dc'],['#2b2a33','#e3c36a'],['#7f1d4a','#ffe9a8']][rk];
   return rr(226,7,76,16,3,st[0],INK)+'<text x="264" y="19" text-anchor="middle" font-size="10" font-weight="700" font-family="Georgia,serif" font-style="italic" fill="'+st[1]+'">'+RANK[rk].n+'</text>';
 }
-function room(h,rank){
+function pet(t){
+  const sh=(x,y,w)=>e(x,y,w,3.4,'#000',' opacity="0.18"');
+  if(t===0){ /* кішка на підвіконні: шотландська висловуха */
+    return l('M274 99c11-1 15-12 9-21','#a49f94',4.2)+e(258,91,15,12,'#b9b4a8',' stroke="'+INK+'" stroke-width="1.3"')
+      +l('M253 82v7M259 81v8M265 83v6','#8c877c',1.8)+c(249,76,10.5,'#b9b4a8',' stroke="'+INK+'" stroke-width="1.3"')
+      +p('M241 72q1-7 8-6q-1 4-1 7z','#a49f94',INK,1.1)+p('M257 72q-1-7-8-6q1 4 1 7z','#a49f94',INK,1.1)
+      +c(245,77,1.7,INK)+c(253,77,1.7,INK)+p('M247.5 81h3l-1.5 2z','#e48ba0')+l('M240 81h-6M240 83l-6 2M258 81h6M258 83l6 2','#6b6475',0.8)
+      +e(247,101,4.4,2.4,'#cfcac0',' stroke="'+INK+'" stroke-width="1"')+e(256,101,4.4,2.4,'#cfcac0',' stroke="'+INK+'" stroke-width="1"');
+  }
+  if(t===1){ /* папуга на жердині */
+    return rr(34,168,28,5,2,'#8a5430')+r(46.5,108,3,62,'#8a5430')+l('M28 108h40','#8a5430',3.2)+sh(48,172,16)
+      +p('M44 112l-4 22 8-14z','#e0484f',INK,1)+p('M49 112l1 24 5-16z','#3d7ae0',INK,1)
+      +e(48,98,9,15,'#3fb27a',' stroke="'+INK+'" stroke-width="1.3"')+e(48,102,5.5,9,'#f3d45f')
+      +p('M41 96q-6 10 2 20q6-8 2-20z','#2e8f5f',INK,1)+c(48,80,8.5,'#3fb27a',' stroke="'+INK+'" stroke-width="1.3"')
+      +p('M54 79q8 1 8 5q-3 4-8 2z','#f3c13f',INK,1)+c(51,78,2.2,'#fff')+c(51.4,78,1.1,INK);
+  }
+  if(t===2){ /* песик */
+    return sh(52,189,19)+l('M66 176c7-3 10-10 7-16','#8f5e34',4.5)+e(52,177,15,11,'#b07a4a',' stroke="'+INK+'" stroke-width="1.3"')
+      +rr(44,180,6,10,2.5,'#c28a5a',INK)+rr(56,180,6,10,2.5,'#c28a5a',INK)+e(52,172,8,5,'#ecd7b8')
+      +c(40,161,10,'#b07a4a',' stroke="'+INK+'" stroke-width="1.3"')+p('M46 154q9 2 6 14q-6-2-6-14z','#8f5e34',INK,1.1)
+      +e(34,165,5.5,4,'#ecd7b8',' stroke="'+INK+'" stroke-width="1"')+c(30.5,163.5,1.8,INK)+c(38,158.5,1.6,INK)+p('M36 168q3 5 6 0z','#e48ba0');
+  }
+  return '';
+}
+function room(h,rank,pt){
   h=h||{};rank=Math.max(0,Math.min(3,rank|0));
   const g=k=>Math.max(0,Math.min(3,h[k]|0));
   return '<svg class="room" id="room" viewBox="0 0 320 200" role="img" aria-label="Ательє">'
-    +wall(g('wall'))+window_()+art(g('art'))+floor(g('floor'))+light(g('light'))+dummy(g('dummy'))+plant(g('plant'))+sign(rank)
+    +wall(g('wall'))+window_()+art(g('art'))+floor(g('floor'))+light(g('light'))+dummy(g('dummy'))+plant(g('plant'))+pet(pt===undefined?-1:pt|0)+sign(rank)
     +'</svg>';
 }
 return {HOME,RANK,BONUS_STEP,room};

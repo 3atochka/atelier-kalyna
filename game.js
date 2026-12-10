@@ -60,6 +60,9 @@ const MAST=[
 const MUCH=SERC.flat(),MUF=n=>100+60*n,MUPCT=1; /* музей: по одному експонату на ланцюжок, плата зростає, кожен дає +1% до нагород */
 /* реклама: одна кампанія за раз; діє на наступних cl клієнтів, додає pct% до нагороди */
 const ADS=[{name:'Афіша',cost:400,cl:10,pct:30},{name:'Реклама в мережі',cost:900,cl:15,pct:40},{name:'Велика кампанія',cost:1500,cl:20,pct:50}];
+/* вигляд: теми поля (0 безкоштовна) і улюбленці в кімнаті ательє; лише краса, без бонусів */
+const THEMES=[{n:'Класика',c:0},{n:'Лаванда',c:600},{n:'Мʼята',c:600},{n:'Рожевий кварц',c:900},{n:'Нічне небо',c:1500},{n:'Золота шахівниця',c:2500}];
+const PETS=[{n:'Кішка',c:1200},{n:'Папуга',c:1800},{n:'Песик',c:2500}];
 const SLOTC=1500,ordN=()=>3+(S&&S.slot?1:0);
 const MAXR=5;
 
@@ -78,7 +81,7 @@ function fresh(){
   const free=[...Array(SIZE).keys()].filter(i=>!g[i]).sort(()=>Math.random()-.5);
   [0,2,4].forEach(c=>{g[free.pop()]={c,l:1};g[free.pop()]={c,l:1}});
   g[free.pop()]={c:rnd(6),l:2};g[free.pop()]={c:rnd(6),l:2};
-  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0,pay:0,sharp:0},slot:0,mus:[],ad:null,seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0,box:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0,tools:{wand:0,cut:0}};
+  return {v:3,grid:g,ser:3,coins:0,served:0,orders:[],mast:{lucky:0,twin:0,pay:0,sharp:0},slot:0,mus:[],ad:null,cos:{own:[0],th:0,pown:[],pet:-1},seen:{},chap:1,chapSeen:0,daily:null,streak:{n:0,last:''},cli:{},cliSeen:{},stats:{merge:0,spawn:0,sell:0,crown:0,vip:0,quest:0,streak:0,gift:0,box:0},ach:{},achSeen:{},home:{wall:0,floor:0,light:0,plant:0,art:0,dummy:0},rank:0,stash:Array(SMAX).fill(null),sn:0,tools:{wand:0,cut:0}};
 }
 const valid=s=>s&&s.v===3&&Array.isArray(s.grid)&&GRIDS.includes(s.grid.length)&&Array.isArray(s.orders)&&s.mast;
 /* збереження відкладене (400 мс), щоб серія тапів давала один запис; миттєво при згортанні/закритті */
@@ -354,6 +357,7 @@ function renderOrders(){
   }).join('');
 }
 function renderBoard(){
+  $('board').dataset.th=S.cos.th;
   const sx=sel!=null?S.grid[sel]:null,sa=sx&&!isGen(sx)?serOf(sx.c):-1;
   const vv=vipOrder(),nd=new Set();
   S.orders.concat(vv?[vv]:[]).forEach(o=>o.need.forEach(n=>nd.add(key(n))));
@@ -530,8 +534,15 @@ function renderSheet(){
       +`<button type="button" class="${cls('rst',confirmReset&&'sure')}" id="rst">${confirmReset?'Точно? Увесь прогрес зникне':'Почати гру заново'}</button></div><p class="ver">Версія гри: ${window.BUILD||'локальна'}</p>`;
   }else{
     title='Майстерність';
-    const mseg=`<div class="seg s3" role="tablist">${[['sk','Навички'],['home','Ательє'],['ad','Реклама']].map(([k,t])=>`<button type="button" role="tab" aria-selected="${mastMode===k}" class="${cls(mastMode===k&&'on')}" data-mm="${k}">${t}</button>`).join('')}</div>`;
-    if(mastMode==='ad'){
+    const mseg=`<div class="seg s4" role="tablist">${[['sk','Навички'],['home','Ательє'],['ad','Реклама'],['look','Вигляд']].map(([k,t])=>`<button type="button" role="tab" aria-selected="${mastMode===k}" class="${cls(mastMode===k&&'on')}" data-mm="${k}">${t}</button>`).join('')}</div>`;
+    if(mastMode==='look'){
+      const sw=i=>`<span class="sw" data-th="${i}" aria-hidden="true">${'<i></i>'.repeat(6)}</span>`;
+      const card=(attr,i,name,cost,own,on,pv)=>`<div class="${cls('lk',on&&'on')}">${pv}<b>${name}</b><button type="button" class="buy" ${attr}="${i}"${on||(!own&&S.coins<cost)?' disabled':''}>${on?'Обрано':own?'Обрати':`Купити · ${cost} <i class="coin"></i>`}</button></div>`;
+      body=mseg+H.room(S.home,S.rank,S.cos.pet)
+        +`<h3 class="bxh">Тема поля</h3><div class="lkg">${THEMES.map((t,i)=>card('data-tk',i,t.n,t.c,S.cos.own.includes(i),S.cos.th===i,sw(i))).join('')}</div>`
+        +`<h3 class="bxh">Улюбленець у ательє</h3><div class="lkg">${card('data-pk',-1,'Без улюбленця',0,true,S.cos.pet<0,'<span class="sw nopet" aria-hidden="true">—</span>')}${PETS.map((t,i)=>card('data-pk',i,t.n,t.c,S.cos.pown.includes(i),S.cos.pet===i,`<span class="sw pv" aria-hidden="true">${H.room({},0,i).replace('id="room"','').replace('class="room"','class="pvs"').replace('viewBox="0 0 320 200"',['viewBox="224 52 90 60"','viewBox="20 70 70 128"','viewBox="22 140 70 60"'][i])}</span>`)).join('')}</div>`
+        +`<p class="note">Лише краса: бонусів до нагород це не дає.</p>`;
+    }else if(mastMode==='ad'){
       const act=S.ad&&ADS[S.ad.t];
       body=mseg+`<p class="note">Реклама приводить щедрих клієнтів: наступні замовлення оплачуються більше, а ціни на картках одразу зростають. Одночасно діє одна кампанія.</p>`
         +(act?`<div class="hrow rankc adnow"><div class="hi"><b>Діє: ${act.name}</b><small>+${act.pct}% до нагород</small></div><p class="rkneed">Ще клієнтів: ${S.ad.n} з ${act.cl}.</p></div>`:'')
@@ -540,7 +551,7 @@ function renderSheet(){
       const rk=Math.min(3,S.rank|0),nr=H.RANK[rk+1];
       const rkCard=nr?`<div class="hrow rankc"><div class="hi"><b>${H.RANK[rk].n}</b><small>ступінь · далі «${nr.n}»: +${nr.bonus}%</small></div><p class="rkneed">${S.served>=nr.served?'Клієнтів достатньо.':`Потрібно ${nr.served} клієнтів (ще ${nr.served-S.served}).`}</p><button type="button" class="buy" data-rk="1"${S.served<nr.served||S.coins<nr.cost?' disabled':''}>Підвищити до «${nr.n}» · ${nr.cost} <i class="coin"></i></button></div>`
         :`<div class="hrow rankc"><div class="hi"><b>${H.RANK[rk].n}</b><small>найвищий ступінь</small></div></div>`;
-      body=mseg+H.room(S.home,S.rank)+rkCard+`<p class="hbonus">Бонус до нагороди за клієнтів: <b>+${homeBonus()+rankBonus()+payBonus()+museumBonus()}%</b><br><span>Декор: +${homeBonus()}% із ${H.HOME.length*3*H.BONUS_STEP}%. Ступінь: +${rankBonus()}%.${payBonus()?` Навичка: +${payBonus()}%.`:''}${museumBonus()?` Музей: +${museumBonus()}%.`:''}</span></p>`
+      body=mseg+H.room(S.home,S.rank,S.cos.pet)+rkCard+`<p class="hbonus">Бонус до нагороди за клієнтів: <b>+${homeBonus()+rankBonus()+payBonus()+museumBonus()}%</b><br><span>Декор: +${homeBonus()}% із ${H.HOME.length*3*H.BONUS_STEP}%. Ступінь: +${rankBonus()}%.${payBonus()?` Навичка: +${payBonus()}%.`:''}${museumBonus()?` Музей: +${museumBonus()}%.`:''}</span></p>`
         +H.HOME.map(x=>{
           const t=S.home[x.k]||0,max=t>=3,cost=x.cost[t];
           return `<div class="hrow"><div class="hi"><b>${x.n}</b><small>${x.names[t]}</small></div><div class="rank">${[0,1,2].map(i=>`<b class="${i<t?'on':''}"></b>`).join('')}</div><button type="button" class="buy" data-h="${x.k}"${max||S.coins<cost?' disabled':''}>${max?'Готово':`${x.names[t+1]} · ${cost} <i class="coin"></i>`}</button></div>`;
@@ -575,6 +586,9 @@ function repair(s){
   const om=s.mast&&typeof s.mast==='object'?s.mast:{};s.mast={};MAST.forEach(m=>{s.mast[m.k]=Math.min(MAXR,num(om[m.k],0))});s.slot=num(s.slot,0)>0?1:0;
   s.orders=s.orders.filter(o=>o&&typeof o.name==='string'&&o.name.length>0&&Array.isArray(o.need)&&o.need.length>0&&o.need.every(n=>it(n)&&!CH[n.c].gen&&serOf(n.c)<s.ser))
     .slice(0,3+s.slot).map(o=>({name:o.name.slice(0,24),need:o.need.map(n=>({c:n.c,l:n.l}))}));
+  const co=s.cos&&typeof s.cos==='object'?s.cos:{},ou=a=>[...new Set(Array.isArray(a)?a:[])];
+  const own=ou(co.own).filter(i=>Number.isInteger(i)&&i>0&&i<THEMES.length),pown=ou(co.pown).filter(i=>Number.isInteger(i)&&i>=0&&i<PETS.length);
+  own.unshift(0);s.cos={own,th:own.includes(co.th)?co.th:0,pown,pet:pown.includes(co.pet)?co.pet:-1};
   const ad=s.ad;s.ad=ad&&typeof ad==='object'&&Number.isInteger(ad.t)&&ADS[ad.t]&&Number.isInteger(ad.n)&&ad.n>0&&ad.n<=ADS[ad.t].cl?{t:ad.t,n:ad.n}:null;
   s.mus=[...new Set(Array.isArray(s.mus)?s.mus.filter(c=>MUCH.includes(c)):[])];
   const sn={};if(s.seen&&typeof s.seen==='object')Object.keys(s.seen).forEach(k=>{const m=/^(\d+)-(\d+)$/.exec(k);if(m&&it({c:+m[1],l:+m[2]}))sn[k]=1});
@@ -701,7 +715,11 @@ $('sheet').addEventListener('click',e=>{
     if(nr&&S.served>=nr.served&&S.coins>=nr.cost){S.coins-=nr.cost;S.rank=r0+1;FX.play('coin');fxq.push({id:'room',cols:GOLD,n:18});say('Ательє піднялось: «'+nr.n+'». Нагороди +'+nr.bonus+'%.');save();render()}
     return}
   const mm=e.target.closest('[data-mm]');
-  if(mm){mastMode=mm.dataset.mm==='home'?'home':mm.dataset.mm==='ad'?'ad':'sk';renderSheet();return}
+  if(mm){mastMode={home:'home',ad:'ad',look:'look'}[mm.dataset.mm]||'sk';renderSheet();return}
+  const tk=e.target.closest('[data-tk]');
+  if(tk){const i=+tk.dataset.tk,t=THEMES[i];if(t){if(!S.cos.own.includes(i)){if(S.coins<t.c)return;S.coins-=t.c;S.cos.own.push(i);FX.play('coin')}else FX.play('tick');S.cos.th=i;save();render()}return}
+  const pk=e.target.closest('[data-pk]');
+  if(pk){const i=+pk.dataset.pk;if(i===-1){S.cos.pet=-1;FX.play('tick');save();render();return}const t=PETS[i];if(t){if(!S.cos.pown.includes(i)){if(S.coins<t.c)return;S.coins-=t.c;S.cos.pown.push(i);FX.play('coin');say('У ательє зʼявився улюбленець: '+t.n+'.')}else FX.play('tick');S.cos.pet=i;save();render()}return}
   const adb=e.target.closest('[data-ad]');
   if(adb){const a=ADS[+adb.dataset.ad];if(a&&!S.ad&&S.coins>=a.cost){S.coins-=a.cost;S.ad={t:+adb.dataset.ad,n:a.cl};FX.play('coin');fxq.push({id:'coins',cols:GOLD,n:10});say('Реклама запущена: «'+a.name+'», +'+a.pct+'% на '+a.cl+' клієнтів.');save();render()}return}
   const hb=e.target.closest('[data-h]');

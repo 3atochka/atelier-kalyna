@@ -30,7 +30,7 @@ with sync_playwright() as p:
     pg,errs=mk(b,base())
     pg.click('[data-t=mast]');pg.wait_for_timeout(150)
     ok('mastery opens on skills (upgrade cards present)',pg.locator('[data-m]').count()==4 and pg.locator('#room').count()==0)
-    ok('switch has Навички/Ательє/Реклама',pg.locator('[data-mm]').count()==3)
+    ok('switch has Навички/Ательє/Реклама',pg.locator('[data-mm]').count()==4)
     pg.click('[data-mm=home]');pg.wait_for_timeout(150)
     ok('home tab shows the room and 6 slots',pg.locator('svg#room').count()==1 and pg.locator('.hrow:has([data-h])').count()==6)
     ok('bonus starts at +0%','+0%' in pg.locator('.hbonus').inner_text() and '36%' in pg.locator('.hbonus').inner_text())
