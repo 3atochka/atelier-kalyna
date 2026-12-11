@@ -28,7 +28,7 @@ with sync_playwright() as p:
     ok('title shows tiers earned',pg.locator('.sh h2').inner_text().startswith('Досягнення · 48 з 48'))
     ok('maxed cards say all collected',pg.locator('.ac.max').count()==16 and 'Усе зібрано' in pg.locator('.ac').first.inner_text())
     pg.click('[data-cm=it]');pg.wait_for_timeout(100)
-    ok('back to items shows series tabs',pg.locator('.stab').count()==6)
+    ok('back to items shows series tabs',pg.locator('.stab').count()==7)
     ok('no page errors (1)',errs==[]);pg.context.close()
     # 2. заднім числом: виплата один раз
     s=base(served=30,chap=4,chapSeen=4,stats=stats(),ach={},achSeen={},seen={'0-1':1,'0-2':1,'0-3':1},mast={'lucky':1,'twin':0})

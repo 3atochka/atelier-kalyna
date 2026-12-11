@@ -28,7 +28,7 @@ with sync_playwright() as p:
     pg,errs=mk(b,s);pg.locator('.ord').first.locator('.serve').click();pg.wait_for_timeout(250)
     a=st(pg);ok('21 clients: still 5 series, no chest 17',a['ser']==5 and a['served']==21 and not any(x and x['c']==17 for x in a['grid']));pg.context.close()
     # 3. старе збереження з 22+ клієнтами отримує серію при вході
-    s=base(ser=5,served=40,grid=[None]*42)
+    s=base(ser=5,served=30,grid=[None]*42)
     pg,errs=mk(b,s);a=st(pg)
     ok('old save with served>=22 unlocks on load',a['ser']==6 and any(x and x['c']==17 for x in a['grid']) and errs==[]);pg.context.close()
     # 4. скриня видає лише книги й канцелярію
@@ -74,7 +74,7 @@ with sync_playwright() as p:
     s=base(seen={**{f'15-{l}':1 for l in range(1,7)},**{f'16-{l}':1 for l in range(1,3)},'17-1':1})
     pg,errs=mk(b,s);pg.click('[data-t=coll]');pg.wait_for_timeout(150)
     if pg.locator('[data-cm=it].on').count()==0:pg.click('[data-cm=it]')
-    ok('6 series tabs',pg.locator('.stab').count()==6)
+    ok('7 series tabs',pg.locator('.stab').count()==7)
     pg.click('[data-ser="5"]');pg.wait_for_timeout(150)
     ok('series 6 shows 3 rows: Книги/Канцелярія/Скриня',pg.locator('.chbar').count()==3 and 'Книги' in pg.locator('.chbar').nth(0).inner_text() and 'Канцелярія' in pg.locator('.chbar').nth(1).inner_text() and 'Скриня' in pg.locator('.chbar').nth(2).inner_text())
     ok('progress counts: 6/6, 2/6, 1/3',[pg.locator('.chbar b').nth(i).inner_text() for i in range(3)]==['6/6','2/6','1/3'])
@@ -83,7 +83,7 @@ with sync_playwright() as p:
     s=base(ser=5,served=10)
     pg,errs=mk(b,s);pg.click('[data-t=coll]');pg.wait_for_timeout(150)
     if pg.locator('[data-cm=it].on').count()==0:pg.click('[data-cm=it]')
-    ok('locked series tab is dimmed',pg.locator('.stab.lk').count()==1 and pg.locator('.stab').nth(5).get_attribute('class').find('lk')>=0);pg.context.close()
+    ok('locked series tab is dimmed',pg.locator('.stab.lk').count()==2 and pg.locator('.stab').nth(5).get_attribute('class').find('lk')>=0);pg.context.close()
     # 10. купець з трьох книжкових шаф
     s=base(grid=[{'c':15,'l':6}]*3+[None]*39)
     pg,errs=mk(b,s);ok('vip appears for 3 libraries',pg.locator('.ord.vip').count()==1)
